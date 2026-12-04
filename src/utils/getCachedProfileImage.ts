@@ -1,7 +1,11 @@
 export async function getCachedProfileImage(
   imageUrl: string,
 ): Promise<string | null> {
-  const absoluteUrl = new URL(imageUrl, window.location.origin).toString()
+  const url = new URL(imageUrl, window.location.origin)
+  // Google avatars (lh3.googleusercontent.com) send no CORS headers, so they cannot be downloaded and cached here;
+  // the caller shows them with a plain image tag instead.
+  if (url.hostname.endsWith(".googleusercontent.com")) return null
+  const absoluteUrl = url.toString()
   const cache = await caches.open("profile-images")
   const CACHE_MAX_AGE = 24 * 3600 * 1000
 
@@ -19,12 +23,12 @@ export async function getCachedProfileImage(
   try {
     response = await fetch(absoluteUrl, { mode: "cors" })
   } catch (error) {
-    console.error("Error fetching profile image:", error, imageUrl)
+    console.warn("Error fetching profile image:", error, imageUrl)
     return null
   }
 
   if (!response.ok) {
-    console.error(
+    console.warn(
       "Error fetching profile image status:",
       response.status,
       imageUrl,

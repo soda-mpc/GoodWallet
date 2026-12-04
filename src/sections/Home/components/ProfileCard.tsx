@@ -52,7 +52,8 @@ export const ProfileCard = ({
 
     setIsLoadingImage(true)
     getCachedProfileImage(profileImage)
-      .then((src) => setCachedSrc(src))
+      // Google avatars send no CORS headers, so the cached download can fail; the image tag can still show them.
+      .then((src) => setCachedSrc(src ?? profileImage))
       .finally(() => setIsLoadingImage(false))
   }, [profileImage])
 
@@ -100,6 +101,8 @@ export const ProfileCard = ({
                     alt={userName ?? ""}
                     src={cachedSrc}
                     unoptimized
+                    // Google's avatar host answers 429 to requests with a Referer from some origins (e.g. localhost).
+                    referrerPolicy="no-referrer"
                     placeholder="empty"
                     height={34}
                     width={34}
