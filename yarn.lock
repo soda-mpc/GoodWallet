@@ -1052,6 +1052,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@goodwidget/private-transfers-widget@file:./vendor/private-transfers-widget::locator=goodwallet%40workspace%3A.":
+  version: 0.1.0
+  resolution: "@goodwidget/private-transfers-widget@file:./vendor/private-transfers-widget#./vendor/private-transfers-widget::hash=235108&locator=goodwallet%40workspace%3A."
+  dependencies:
+    "@goodwidget/core": "npm:0.1.7"
+    "@goodwidget/embed": "npm:0.1.6"
+    "@goodwidget/ui": "npm:0.1.10"
+    viem: "npm:^2.0.0"
+  peerDependencies:
+    react: ">=18.0.0"
+    react-dom: ">=18.0.0"
+  checksum: 10c0/3478ee09a2a628c9e94084adb8d24ee4da5984784ffa0e9357eb3b821e551e789b1b4edf251c4541bc7968cb99c7ec9751769b2860e3bbde199b7a54ffe5e8ea
+  languageName: node
+  linkType: hard
+
 "@goodwidget/streaming-widget@npm:0.1.3":
   version: 0.1.3
   resolution: "@goodwidget/streaming-widget@npm:0.1.3"
@@ -9994,6 +10009,7 @@ __metadata:
     "@goodwidget/core": "npm:0.1.7"
     "@goodwidget/embed": "npm:0.1.6"
     "@goodwidget/goodreserve-widget": "npm:0.1.9"
+    "@goodwidget/private-transfers-widget": "file:./vendor/private-transfers-widget"
     "@goodwidget/streaming-widget": "npm:0.1.3"
     "@goodwidget/superfluid-campaign-widget": "npm:0.2.4"
     "@goodwidget/ui": "npm:0.1.10"

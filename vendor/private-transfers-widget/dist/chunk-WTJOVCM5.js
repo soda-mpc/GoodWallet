@@ -1,0 +1,930 @@
+import {
+  version
+} from "./chunk-WZ3OG7CV.js";
+
+// src/soda/config.ts
+import { arbitrumSepolia } from "viem/chains";
+var ARBITRUM_SEPOLIA_BUBBLE = {
+  chainId: arbitrumSepolia.id,
+  chainName: "Arbitrum Sepolia",
+  explorerUrl: "https://sepolia.arbiscan.io",
+  readRpcUrl: "https://sepolia-rollup.arbitrum.io/rpc",
+  proxyUrl: "https://proxy.testnet.bubble.sodalabs.xyz",
+  keyEnvironment: "proxy.testnet.bubble.sodalabs.xyz",
+  tokens: [
+    {
+      confidential: "0x651dde8902e869abf8b75ee268ab8101134a2687",
+      confidentialSymbol: "cTUSDC",
+      confidentialDecimals: 18,
+      underlying: "0x4ed6d719d16c157f90331dd438f70c9119056876",
+      underlyingSymbol: "TUSDC",
+      underlyingDecimals: 18,
+      mintable: true
+    }
+  ]
+};
+var resolveBubbleSettings = (overrides) => ({
+  ...ARBITRUM_SEPOLIA_BUBBLE,
+  ...Object.fromEntries(Object.entries(overrides ?? {}).filter(([, value]) => value !== void 0))
+});
+
+// src/soda/crypto.ts
+import { encodeAbiParameters, keccak256 } from "viem";
+var BLOCK_SIZE = 16;
+var RSA_CIPHERTEXT_SIZE = 256;
+var subtle = () => {
+  const subtleCrypto = globalThis.crypto?.subtle;
+  if (!subtleCrypto) throw new Error("WebCrypto is not available in this environment");
+  return subtleCrypto;
+};
+var toBuffer = (bytes) => bytes.slice().buffer;
+var randomBytes = (length) => {
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return bytes;
+};
+var xorBytes = (left, right) => {
+  if (left.length !== right.length) throw new RangeError("XOR operands differ in length");
+  return left.map((byte, index) => byte ^ right[index]);
+};
+var bytesToBigInt = (bytes) => bytes.reduce((value, byte) => value << 8n | BigInt(byte), 0n);
+var bigIntToBytes = (value, length) => {
+  if (value < 0n || value >= 1n << BigInt(length * 8)) throw new RangeError(`Value does not fit in ${length} bytes`);
+  const bytes = new Uint8Array(length);
+  let rest = value;
+  for (let index = length - 1; index >= 0; index--) {
+    bytes[index] = Number(rest & 0xffn);
+    rest >>= 8n;
+  }
+  return bytes;
+};
+var hexToKeyBytes = (aesKeyHex) => {
+  const clean = aesKeyHex.startsWith("0x") ? aesKeyHex.slice(2) : aesKeyHex;
+  if (!/^[0-9a-fA-F]{32}$/.test(clean)) throw new TypeError("The AES user key must be 16 bytes of hex");
+  return Uint8Array.from(clean.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+};
+var bytesToBase64 = (bytes) => {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+};
+var base64ToBytes = (base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+var aesEncryptBlock = async (key, block) => {
+  if (key.length !== BLOCK_SIZE) throw new RangeError("The AES key must be 128 bits");
+  if (block.length !== BLOCK_SIZE) throw new RangeError("The AES block must be 128 bits");
+  const cryptoKey = await subtle().importKey("raw", toBuffer(key), { name: "AES-CBC" }, false, ["encrypt"]);
+  const output = await subtle().encrypt({ name: "AES-CBC", iv: new Uint8Array(BLOCK_SIZE) }, cryptoKey, toBuffer(block));
+  return new Uint8Array(output).slice(0, BLOCK_SIZE);
+};
+var encryptBlock = async (key, plaintext) => {
+  if (plaintext.length > BLOCK_SIZE) throw new RangeError("The plaintext must be 128 bits or smaller");
+  const padded = new Uint8Array(BLOCK_SIZE);
+  padded.set(plaintext, BLOCK_SIZE - plaintext.length);
+  const r = randomBytes(BLOCK_SIZE);
+  return { ciphertext: xorBytes(await aesEncryptBlock(key, r), padded), r };
+};
+var decryptBlock = async (key, r, ciphertext) => xorBytes(await aesEncryptBlock(key, r), ciphertext);
+var encryptUint256 = async (value, key) => {
+  const plaintext = bigIntToBytes(value, 32);
+  const high = await encryptBlock(key, plaintext.slice(0, BLOCK_SIZE));
+  const low = await encryptBlock(key, plaintext.slice(BLOCK_SIZE));
+  const packed = new Uint8Array(64);
+  packed.set(high.ciphertext, 0);
+  packed.set(high.r, 16);
+  packed.set(low.ciphertext, 32);
+  packed.set(low.r, 48);
+  return { ciphertextHigh: bytesToBigInt(packed.slice(0, 32)), ciphertextLow: bytesToBigInt(packed.slice(32)) };
+};
+var decryptOutput = async (output, key) => {
+  if (output.length === 32) {
+    return bytesToBigInt(await decryptBlock(key, output.slice(16, 32), output.slice(0, 16)));
+  }
+  if (output.length === 64) {
+    const high = await decryptBlock(key, output.slice(16, 32), output.slice(0, 16));
+    const low = await decryptBlock(key, output.slice(48, 64), output.slice(32, 48));
+    const joined = new Uint8Array(32);
+    joined.set(high, 0);
+    joined.set(low, 16);
+    return bytesToBigInt(joined);
+  }
+  throw new RangeError(`Unexpected encrypted output length ${output.length}; expected 32 or 64 bytes`);
+};
+var IT_UINT256_PARAMETERS = [
+  {
+    type: "tuple",
+    components: [
+      { name: "userAddress", type: "address" },
+      {
+        name: "ciphertext",
+        type: "tuple",
+        components: [
+          { name: "ciphertextHigh", type: "uint256" },
+          { name: "ciphertextLow", type: "uint256" }
+        ]
+      }
+    ]
+  }
+];
+var buildConfidentialAmountInput = async ({
+  value,
+  owner,
+  aesKey
+}) => {
+  const ciphertext = await encryptUint256(value, aesKey);
+  const data = encodeAbiParameters(IT_UINT256_PARAMETERS, [{ userAddress: owner, ciphertext }]);
+  return { amount: keccak256(data), data };
+};
+var generateOnboardingKeyPair = async () => {
+  const keyPair = await subtle().generateKey(
+    { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    false,
+    ["encrypt", "decrypt"]
+  );
+  const publicKeySpki = new Uint8Array(await subtle().exportKey("spki", keyPair.publicKey));
+  return { publicKeySpki, privateKey: keyPair.privateKey };
+};
+var reconstructUserKey = async (privateKey, rsaCiphertexts) => {
+  if (rsaCiphertexts.length !== RSA_CIPHERTEXT_SIZE * 2) {
+    throw new RangeError(`Expected two ${RSA_CIPHERTEXT_SIZE}-byte key shares, got ${rsaCiphertexts.length} bytes`);
+  }
+  const decryptShare = async (share) => new Uint8Array(await subtle().decrypt({ name: "RSA-OAEP" }, privateKey, toBuffer(share)));
+  const share0 = await decryptShare(rsaCiphertexts.slice(0, RSA_CIPHERTEXT_SIZE));
+  const share1 = await decryptShare(rsaCiphertexts.slice(RSA_CIPHERTEXT_SIZE));
+  const key = xorBytes(share0, share1);
+  if (key.length !== BLOCK_SIZE) throw new RangeError(`The reconstructed user key is ${key.length} bytes, not 16`);
+  return key;
+};
+
+// src/soda/proxy.ts
+var RETRY_DELAY_MS = 3e3;
+var DECRYPT_ATTEMPTS = 10;
+var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var isPendingHandleError = (message) => {
+  const text = message.toLowerCase();
+  return text.includes("pending") || text.includes("unknown handle") || text.includes("temporarily unavailable");
+};
+var BubbleProxyError = class extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+    this.name = "BubbleProxyError";
+  }
+};
+var createBubbleProxyClient = (baseUrl, fetchImpl = fetch) => {
+  const root = baseUrl.replace(/\/+$/, "");
+  const post = async (path, body) => {
+    const response = await fetchImpl(`${root}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      throw new BubbleProxyError(text || `Bubble proxy answered ${response.status}`, response.status);
+    }
+    return await response.json();
+  };
+  return {
+    async onboard({ rsaPublicKeySpki, signature, chainId, address }) {
+      const result = await post("/onboard", {
+        rsa_public_key: bytesToBase64(rsaPublicKeySpki),
+        user_signature: bytesToBase64(signature),
+        chain_id: chainId,
+        address
+      });
+      return base64ToBytes(result.rsa_ciphertexts);
+    },
+    async encryptToUser({ handle, chainId, owner }) {
+      const body = { handle: bytesToBase64(bigIntToBytes(handle, 32)), chain_id: chainId, owner };
+      let lastError;
+      for (let attempt = 0; attempt < DECRYPT_ATTEMPTS; attempt++) {
+        try {
+          const result = await post("/encrypt-to-user", body);
+          const output = result.output ?? result.outputs?.[0];
+          if (!output) throw new BubbleProxyError("The Bubble proxy returned no output", 502);
+          return base64ToBytes(output);
+        } catch (error) {
+          lastError = error;
+          const message = error instanceof Error ? error.message : String(error);
+          if (!isPendingHandleError(message) || attempt === DECRYPT_ATTEMPTS - 1) throw error;
+          await sleep(RETRY_DELAY_MS);
+        }
+      }
+      throw lastError;
+    }
+  };
+};
+
+// src/soda/keyStore.ts
+var storageKey = (environment, address, chainId) => `aesKey_${environment}_${address.toLowerCase()}_chain_${chainId}`;
+var safeStorage = () => {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+};
+var createLocalUserKeyStore = (environment) => {
+  const memory = /* @__PURE__ */ new Map();
+  return {
+    get(address, chainId) {
+      const key = storageKey(environment, address, chainId);
+      try {
+        return safeStorage()?.getItem(key) ?? memory.get(key) ?? null;
+      } catch {
+        return memory.get(key) ?? null;
+      }
+    },
+    set(address, chainId, aesKeyHex) {
+      const key = storageKey(environment, address, chainId);
+      memory.set(key, aesKeyHex);
+      try {
+        safeStorage()?.setItem(key, aesKeyHex);
+      } catch {
+      }
+    },
+    remove(address, chainId) {
+      const key = storageKey(environment, address, chainId);
+      memory.delete(key);
+      try {
+        safeStorage()?.removeItem(key);
+      } catch {
+      }
+    }
+  };
+};
+
+// src/soda/client.ts
+import {
+  bytesToHex,
+  concatBytes,
+  createPublicClient,
+  createWalletClient,
+  custom,
+  defineChain,
+  encodeFunctionData,
+  getAddress,
+  hexToBytes,
+  http,
+  isAddress,
+  parseEventLogs
+} from "viem";
+
+// src/soda/abi.ts
+import { parseAbi } from "viem";
+var CONFIDENTIAL_TOKEN_ABI = parseAbi([
+  "function confidentialBalanceOf(address account) view returns (bytes32)",
+  "function wrap(address to, uint256 amount) returns (bytes32)",
+  "function confidentialTransfer(address to, bytes32 amount, bytes data) returns (bytes32)",
+  "function unwrap(address from, address to, bytes32 amount, bytes data) returns (bytes32)",
+  "function claimUnwrapped(bytes32 unwrapRequestId)",
+  "function underlying() view returns (address)",
+  "function rate() pure returns (uint256)",
+  "event ConfidentialTransfer(address indexed from, address indexed to, bytes32 indexed amount)",
+  "event UnwrapRequested(address indexed receiver, bytes32 indexed unwrapRequestId, bytes32 amount)",
+  "event UnwrapFinalized(address indexed receiver, bytes32 indexed unwrapRequestId, bytes32 encryptedAmount, uint256 cleartextAmount)",
+  "event UnwrapParked(address indexed receiver, bytes32 indexed unwrapRequestId, address indexed holder, uint256 amount)"
+]);
+var ERC20_ABI = parseAbi([
+  "function balanceOf(address account) view returns (uint256)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function mint(address to, uint256 amount)"
+]);
+
+// src/soda/client.ts
+var UNWRAP_SETTLEMENT_TIMEOUT_MS = 18e4;
+var UNWRAP_POLL_INTERVAL_MS = 4e3;
+var FALLBACK_GAS = {
+  approve: 100000n,
+  mint: 150000n,
+  wrap: 1000000n,
+  confidentialTransfer: 1500000n,
+  unwrap: 300000n
+};
+var ZERO_HANDLE = 0n;
+var sleep2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+var SodaClient = class {
+  account;
+  settings;
+  publicClient;
+  walletClient;
+  #proxy;
+  #keyStore;
+  constructor({ provider, account, settings, proxy, keyStore }) {
+    const chain = defineChain({
+      id: settings.chainId,
+      name: settings.chainName,
+      nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+      rpcUrls: { default: { http: [settings.readRpcUrl] } },
+      blockExplorers: { default: { name: "Explorer", url: settings.explorerUrl } }
+    });
+    this.account = getAddress(account);
+    this.settings = settings;
+    this.publicClient = createPublicClient({ chain, transport: http(settings.readRpcUrl) });
+    this.walletClient = createWalletClient({ account: this.account, chain, transport: custom(provider) });
+    this.#proxy = proxy;
+    this.#keyStore = keyStore;
+  }
+  // ---------------------------------------------------------------------------
+  // Onboarding
+  // ---------------------------------------------------------------------------
+  isOnboarded() {
+    return this.#keyStore.get(this.account, this.settings.chainId) !== null;
+  }
+  /**
+   * Gets the account's AES user key from the Bubble proxy: the wallet signs a fresh RSA public key together with the
+   * address (one `personal_sign`), the proxy returns the key as two RSA-encrypted shares, and the shares are combined
+   * locally. The same account always gets the same key from the same proxy.
+   */
+  async onboard(onStep) {
+    onStep?.("Preparing a one-time key");
+    const { publicKeySpki, privateKey } = await generateOnboardingKeyPair();
+    const message = concatBytes([publicKeySpki, hexToBytes(this.account)]);
+    onStep?.("Waiting for your signature");
+    const signature = await this.walletClient.signMessage({ account: this.account, message: { raw: message } });
+    onStep?.("Requesting your private key from Bubble");
+    const shares = await this.#proxy.onboard({
+      rsaPublicKeySpki: publicKeySpki,
+      signature: hexToBytes(signature),
+      chainId: this.settings.chainId,
+      address: this.account
+    });
+    const aesKey = await reconstructUserKey(privateKey, shares);
+    this.#keyStore.set(this.account, this.settings.chainId, bytesToHex(aesKey).slice(2));
+  }
+  forgetKey() {
+    this.#keyStore.remove(this.account, this.settings.chainId);
+  }
+  #requireKey() {
+    const keyHex = this.#keyStore.get(this.account, this.settings.chainId);
+    if (!keyHex) throw new Error("Set up your private balance first.");
+    return hexToKeyBytes(keyHex);
+  }
+  // ---------------------------------------------------------------------------
+  // Reads
+  // ---------------------------------------------------------------------------
+  async decryptHandle(handle) {
+    if (handle === ZERO_HANDLE) return 0n;
+    const key = this.#requireKey();
+    const output = await this.#proxy.encryptToUser({ handle, chainId: this.settings.chainId, owner: this.account });
+    return decryptOutput(output, key);
+  }
+  async readBalances(token) {
+    const [native, publicBalance, handle] = await Promise.all([
+      this.publicClient.getBalance({ address: this.account }),
+      this.publicClient.readContract({
+        address: token.underlying,
+        abi: ERC20_ABI,
+        functionName: "balanceOf",
+        args: [this.account]
+      }),
+      this.publicClient.readContract({
+        address: token.confidential,
+        abi: CONFIDENTIAL_TOKEN_ABI,
+        functionName: "confidentialBalanceOf",
+        args: [this.account]
+      })
+    ]);
+    const privateBalance = this.isOnboarded() ? await this.decryptHandle(BigInt(handle)) : null;
+    return { native, publicBalance, privateBalance };
+  }
+  // ---------------------------------------------------------------------------
+  // Writes
+  // ---------------------------------------------------------------------------
+  /** Sends `data` to `to` from the account, with a gas limit estimated on the read RPC (or `fallbackGas`). */
+  async #send(to, data, fallbackGas) {
+    let gas;
+    try {
+      gas = await this.publicClient.estimateGas({ account: this.account, to, data }) * 12n / 10n;
+    } catch {
+      gas = fallbackGas;
+    }
+    return this.walletClient.sendTransaction({ account: this.account, chain: this.walletClient.chain, to, data, gas });
+  }
+  async #confirm(hash) {
+    const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error(`The transaction failed on chain (${hash}).`);
+    return receipt;
+  }
+  /** Testnet only: mints the mock underlying token to the account. */
+  async mintTestTokens(token, amount, onStep) {
+    if (!token.mintable) throw new Error(`${token.underlyingSymbol} cannot be minted.`);
+    onStep?.("Confirm the mint in your wallet");
+    const hash = await this.#send(
+      token.underlying,
+      encodeFunctionData({ abi: ERC20_ABI, functionName: "mint", args: [this.account, amount] }),
+      FALLBACK_GAS.mint
+    );
+    onStep?.("Waiting for the mint to confirm");
+    await this.#confirm(hash);
+    return hash;
+  }
+  /** Moves public tokens into the private balance: `approve` when needed, then `wrap`. The amount stays public. */
+  async shield(token, amount, onStep) {
+    if (amount <= 0n) throw new Error("Enter an amount above zero.");
+    const allowance = await this.publicClient.readContract({
+      address: token.underlying,
+      abi: ERC20_ABI,
+      functionName: "allowance",
+      args: [this.account, token.confidential]
+    });
+    if (allowance < amount) {
+      onStep?.(`Approve ${token.underlyingSymbol} in your wallet`);
+      const approveHash = await this.#send(
+        token.underlying,
+        encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [token.confidential, amount] }),
+        FALLBACK_GAS.approve
+      );
+      onStep?.("Waiting for the approval to confirm");
+      await this.#confirm(approveHash);
+    }
+    onStep?.("Confirm the shield in your wallet");
+    const hash = await this.#send(
+      token.confidential,
+      encodeFunctionData({ abi: CONFIDENTIAL_TOKEN_ABI, functionName: "wrap", args: [this.account, amount] }),
+      FALLBACK_GAS.wrap
+    );
+    onStep?.("Waiting for the shield to confirm");
+    await this.#confirm(hash);
+    return hash;
+  }
+  /**
+   * ERC-7984 `confidentialTransfer` with an encrypted amount. A transfer the balance does not cover does not revert:
+   * it moves zero. The sender may decrypt the moved amount, which tells the two apart.
+   */
+  async sendPrivately(token, recipient, amount, onStep) {
+    if (!isAddress(recipient)) throw new Error("Enter a valid recipient address.");
+    if (amount <= 0n) throw new Error("Enter an amount above zero.");
+    const to = getAddress(recipient);
+    const aesKey = this.#requireKey();
+    onStep?.("Encrypting the amount");
+    const input = await buildConfidentialAmountInput({ value: amount, owner: this.account, aesKey });
+    onStep?.("Confirm the private transfer in your wallet");
+    const hash = await this.#send(
+      token.confidential,
+      encodeFunctionData({
+        abi: CONFIDENTIAL_TOKEN_ABI,
+        functionName: "confidentialTransfer",
+        args: [to, input.amount, input.data]
+      }),
+      FALLBACK_GAS.confidentialTransfer
+    );
+    onStep?.("Waiting for the transfer to confirm");
+    const receipt = await this.#confirm(hash);
+    const moved = parseEventLogs({ abi: CONFIDENTIAL_TOKEN_ABI, eventName: "ConfidentialTransfer", logs: receipt.logs }).find(
+      (log) => log.address.toLowerCase() === token.confidential.toLowerCase() && log.args.from.toLowerCase() === this.account.toLowerCase() && log.args.to.toLowerCase() === to.toLowerCase()
+    );
+    if (!moved) throw new Error("The transfer confirmed, but its event was not found.");
+    onStep?.("Checking what was sent");
+    const sentAmount = await this.decryptHandle(BigInt(moved.args.amount));
+    if (sentAmount === 0n) throw new Error("Nothing was sent: your private balance does not cover this amount.");
+    return { hash, sentAmount };
+  }
+  /**
+   * ERC-7984 `unwrap` with an encrypted amount, then waits for the MPC callback: `UnwrapFinalized` pays the underlying
+   * (zero when the balance did not cover it), `UnwrapParked` holds the payout until it is claimed.
+   */
+  async unshield(token, amount, onStep) {
+    if (amount <= 0n) throw new Error("Enter an amount above zero.");
+    const aesKey = this.#requireKey();
+    onStep?.("Encrypting the amount");
+    const input = await buildConfidentialAmountInput({ value: amount, owner: this.account, aesKey });
+    onStep?.("Confirm the unshield in your wallet");
+    const hash = await this.#send(
+      token.confidential,
+      encodeFunctionData({
+        abi: CONFIDENTIAL_TOKEN_ABI,
+        functionName: "unwrap",
+        args: [this.account, this.account, input.amount, input.data]
+      }),
+      FALLBACK_GAS.unwrap
+    );
+    onStep?.("Waiting for the unshield request to confirm");
+    const receipt = await this.#confirm(hash);
+    const requested = parseEventLogs({ abi: CONFIDENTIAL_TOKEN_ABI, eventName: "UnwrapRequested", logs: receipt.logs }).find(
+      (log) => log.address.toLowerCase() === token.confidential.toLowerCase()
+    );
+    if (!requested) return { hash, status: "timeout", paidAmount: null };
+    onStep?.("Waiting for Bubble to settle the unshield (up to 3 minutes)");
+    return { hash, ...await this.#waitForUnwrap(token, requested.args.unwrapRequestId, receipt.blockNumber) };
+  }
+  async #waitForUnwrap(token, unwrapRequestId, fromBlock) {
+    const deadline = Date.now() + UNWRAP_SETTLEMENT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      const [finalized, parked] = await Promise.all([
+        this.publicClient.getContractEvents({
+          address: token.confidential,
+          abi: CONFIDENTIAL_TOKEN_ABI,
+          eventName: "UnwrapFinalized",
+          args: { unwrapRequestId },
+          fromBlock
+        }),
+        this.publicClient.getContractEvents({
+          address: token.confidential,
+          abi: CONFIDENTIAL_TOKEN_ABI,
+          eventName: "UnwrapParked",
+          args: { unwrapRequestId },
+          fromBlock
+        })
+      ]);
+      if (finalized[0]) {
+        const paid = finalized[0].args.cleartextAmount ?? 0n;
+        return { status: paid > 0n ? "success" : "failed", paidAmount: paid };
+      }
+      if (parked[0]) return { status: "parked", paidAmount: parked[0].args.amount ?? null };
+      await sleep2(UNWRAP_POLL_INTERVAL_MS);
+    }
+    return { status: "timeout", paidAmount: null };
+  }
+  explorerTxUrl(hash) {
+    return `${this.settings.explorerUrl.replace(/\/+$/, "")}/tx/${hash}`;
+  }
+};
+
+// src/usePrivateTransfers.ts
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useWallet } from "@goodwidget/core";
+import { formatUnits, parseUnits } from "viem";
+var TEST_MINT_AMOUNT = "100";
+var formatAmount = (value, decimals, maxFraction = 4) => {
+  if (value === null || value === void 0) return "\u2014";
+  const [whole, fraction = ""] = formatUnits(value, decimals).split(".");
+  const trimmed = fraction.slice(0, maxFraction).replace(/0+$/, "");
+  return trimmed ? `${whole}.${trimmed}` : whole;
+};
+var errorMessage = (error) => {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/user rejected|denied|rejected the request|did not approve/i.test(message)) return "You rejected the request in your wallet.";
+  if (/insufficient funds/i.test(message)) return "Not enough ETH on Arbitrum Sepolia to pay for gas.";
+  return message.split("\n")[0] ?? message;
+};
+function usePrivateTransfers(settings) {
+  const { address, chainId, isConnected, provider, connect, switchChain } = useWallet();
+  const token = settings.tokens[0];
+  const onRightChain = chainId === settings.chainId;
+  const client = useMemo(() => {
+    if (!provider || !address) return null;
+    return new SodaClient({
+      provider,
+      account: address,
+      settings,
+      proxy: createBubbleProxyClient(settings.proxyUrl),
+      keyStore: createLocalUserKeyStore(settings.keyEnvironment)
+    });
+  }, [provider, address, settings]);
+  const [onboarded, setOnboarded] = useState(false);
+  const [balances, setBalances] = useState(null);
+  const [balancesError, setBalancesError] = useState(null);
+  const [loadingBalances, setLoadingBalances] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(null);
+  const [outcome, setOutcome] = useState(null);
+  const [error, setError] = useState(null);
+  const refreshId = useRef(0);
+  const refresh = useCallback(async () => {
+    if (!client) return;
+    const id = ++refreshId.current;
+    setLoadingBalances(true);
+    setBalancesError(null);
+    try {
+      const next = await client.readBalances(token);
+      if (id === refreshId.current) setBalances(next);
+    } catch (reason) {
+      if (id === refreshId.current) setBalancesError(errorMessage(reason));
+    } finally {
+      if (id === refreshId.current) setLoadingBalances(false);
+    }
+  }, [client, token]);
+  useEffect(() => {
+    setOnboarded(client?.isOnboarded() ?? false);
+    setBalances(null);
+    setOutcome(null);
+    setError(null);
+    void refresh();
+  }, [client, refresh]);
+  const run = useCallback(
+    async (task) => {
+      if (!client || busy) return;
+      setBusy(true);
+      setError(null);
+      setOutcome(null);
+      try {
+        setOutcome(await task(client));
+        void refresh();
+      } catch (reason) {
+        setError(errorMessage(reason));
+      } finally {
+        setStep(null);
+        setBusy(false);
+      }
+    },
+    [client, busy, refresh]
+  );
+  const onboard = useCallback(
+    () => run(async (soda) => {
+      await soda.onboard(setStep);
+      setOnboarded(true);
+      return { kind: "success", message: "Your private balance is ready." };
+    }),
+    [run]
+  );
+  const mint = useCallback(
+    () => run(async (soda) => {
+      const hash = await soda.mintTestTokens(token, parseUnits(TEST_MINT_AMOUNT, token.underlyingDecimals), setStep);
+      return {
+        kind: "success",
+        message: `Minted ${TEST_MINT_AMOUNT} ${token.underlyingSymbol}.`,
+        txUrl: soda.explorerTxUrl(hash)
+      };
+    }),
+    [run, token]
+  );
+  const submit = useCallback(
+    (action, amountText, recipient) => run(async (soda) => {
+      const trimmed = amountText.trim();
+      if (!/^\d*\.?\d+$/.test(trimmed)) throw new Error("Enter an amount, for example 10 or 2.5.");
+      if (action === "shield") {
+        const amount2 = parseUnits(trimmed, token.underlyingDecimals);
+        const hash = await soda.shield(token, amount2, setStep);
+        return {
+          kind: "success",
+          message: `Shielded ${trimmed} ${token.underlyingSymbol} into your private balance.`,
+          txUrl: soda.explorerTxUrl(hash)
+        };
+      }
+      const amount = parseUnits(trimmed, token.confidentialDecimals);
+      if (action === "send") {
+        const { hash, sentAmount } = await soda.sendPrivately(token, recipient.trim(), amount, setStep);
+        return {
+          kind: "success",
+          message: `Sent ${formatAmount(sentAmount, token.confidentialDecimals)} ${token.confidentialSymbol} privately. The amount is hidden on chain.`,
+          txUrl: soda.explorerTxUrl(hash)
+        };
+      }
+      const result = await soda.unshield(token, amount, setStep);
+      const txUrl = soda.explorerTxUrl(result.hash);
+      switch (result.status) {
+        case "success":
+          return {
+            kind: "success",
+            message: `Unshielded ${formatAmount(result.paidAmount, token.underlyingDecimals)} ${token.underlyingSymbol} to your public balance.`,
+            txUrl
+          };
+        case "failed":
+          return { kind: "warning", message: "Nothing was unshielded: your private balance does not cover this amount.", txUrl };
+        case "parked":
+          return { kind: "warning", message: "The unshield is settled but waiting to be claimed.", txUrl };
+        default:
+          return {
+            kind: "warning",
+            message: "The unshield request is confirmed, but Bubble has not settled it yet. Refresh in a few minutes.",
+            txUrl
+          };
+      }
+    }),
+    [run, token]
+  );
+  return {
+    settings,
+    token,
+    address,
+    isConnected,
+    onRightChain,
+    connect,
+    switchToChain: () => switchChain(settings.chainId),
+    onboarded,
+    balances,
+    balancesError,
+    loadingBalances,
+    refresh,
+    busy,
+    step,
+    outcome,
+    error,
+    onboard,
+    mint,
+    submit,
+    dismiss: () => {
+      setOutcome(null);
+      setError(null);
+    }
+  };
+}
+
+// src/PrivateTransfersWidget.tsx
+import { useMemo as useMemo2 } from "react";
+import { GoodWidgetProvider } from "@goodwidget/core";
+import { WidgetVersion, YStack as YStack2 } from "@goodwidget/ui";
+
+// src/PrivateTransfersView.tsx
+import { useState as useState2 } from "react";
+import {
+  Alert,
+  Anchor,
+  Badge,
+  BadgeText,
+  Button,
+  ButtonText,
+  Card,
+  Heading,
+  Input,
+  Separator,
+  Spinner,
+  Text,
+  WidgetTabs,
+  XStack,
+  YStack
+} from "@goodwidget/ui";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+var ACTION_TABS = [
+  { id: "shield", label: "Shield" },
+  { id: "send", label: "Send privately" },
+  { id: "unshield", label: "Unshield" }
+];
+var shortAddress = (address) => `${address.slice(0, 6)}\u2026${address.slice(-4)}`;
+function BalanceRow({ label, value, symbol }) {
+  return /* @__PURE__ */ jsxs(XStack, { justifyContent: "space-between", alignItems: "center", children: [
+    /* @__PURE__ */ jsx(Text, { secondary: true, children: label }),
+    /* @__PURE__ */ jsxs(Text, { children: [
+      value,
+      " ",
+      symbol
+    ] })
+  ] });
+}
+function BalancesCard({ state }) {
+  const { token, balances, onboarded, loadingBalances, balancesError, busy } = state;
+  return /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
+    /* @__PURE__ */ jsxs(YStack, { gap: "$1", children: [
+      /* @__PURE__ */ jsx(Text, { variant: "caption", children: "Private balance" }),
+      /* @__PURE__ */ jsxs(Heading, { level: 3, children: [
+        onboarded ? formatAmount(balances?.privateBalance, token.confidentialDecimals) : "Hidden",
+        " ",
+        token.confidentialSymbol
+      ] }),
+      /* @__PURE__ */ jsx(Text, { secondary: true, children: "Only you can see this amount. On chain it is an encrypted handle." })
+    ] }),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsx(
+      BalanceRow,
+      {
+        label: "Public balance",
+        value: formatAmount(balances?.publicBalance, token.underlyingDecimals),
+        symbol: token.underlyingSymbol
+      }
+    ),
+    /* @__PURE__ */ jsx(BalanceRow, { label: "Gas", value: formatAmount(balances?.native, 18, 5), symbol: "ETH" }),
+    balancesError && /* @__PURE__ */ jsx(Alert, { type: "error", message: balancesError }),
+    /* @__PURE__ */ jsxs(XStack, { gap: "$2", flexWrap: "wrap", children: [
+      /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: loadingBalances || busy, onPress: () => void state.refresh(), children: /* @__PURE__ */ jsx(ButtonText, { children: loadingBalances ? "Refreshing\u2026" : "Refresh" }) }),
+      token.mintable && /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: busy, onPress: () => void state.mint(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
+        "Mint 100 test ",
+        token.underlyingSymbol
+      ] }) })
+    ] })
+  ] });
+}
+function ActionForm({ state }) {
+  const { token, busy } = state;
+  const [action, setAction] = useState2("shield");
+  const [amount, setAmount] = useState2("");
+  const [recipient, setRecipient] = useState2("");
+  const help = {
+    shield: `Move public ${token.underlyingSymbol} into your private balance. The shielded amount is visible on chain.`,
+    send: `Send ${token.confidentialSymbol} to any address. The amount is encrypted; sender and recipient are visible.`,
+    unshield: `Move private ${token.confidentialSymbol} back to public ${token.underlyingSymbol}. Bubble settles it within a few minutes.`
+  };
+  const submitLabel = {
+    shield: "Shield",
+    send: "Send privately",
+    unshield: "Unshield"
+  };
+  return /* @__PURE__ */ jsxs(Card, { padding: "$3", gap: "$3", children: [
+    /* @__PURE__ */ jsx(
+      WidgetTabs,
+      {
+        withConnectionStatus: false,
+        tabs: ACTION_TABS,
+        activeTab: action,
+        onTabChange: (id) => setAction(id),
+        isTabDisabled: () => busy
+      }
+    ),
+    /* @__PURE__ */ jsxs(YStack, { gap: "$3", paddingHorizontal: "$2", children: [
+      /* @__PURE__ */ jsx(Text, { secondary: true, children: help[action] }),
+      action === "send" && /* @__PURE__ */ jsx(
+        Input,
+        {
+          id: "private-transfers-recipient",
+          label: "Recipient address",
+          placeholder: "0x\u2026",
+          value: recipient,
+          onChangeText: setRecipient,
+          autoCapitalize: "none"
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        Input,
+        {
+          id: "private-transfers-amount",
+          label: `Amount (${action === "shield" ? token.underlyingSymbol : token.confidentialSymbol})`,
+          placeholder: "0.0",
+          inputMode: "decimal",
+          value: amount,
+          onChangeText: setAmount
+        }
+      ),
+      /* @__PURE__ */ jsx(Button, { fullWidth: true, disabled: busy, onPress: () => void state.submit(action, amount, recipient), children: /* @__PURE__ */ jsx(ButtonText, { children: submitLabel[action] }) })
+    ] })
+  ] });
+}
+function StatusArea({ state }) {
+  const { busy, step, outcome, error } = state;
+  if (busy) {
+    return /* @__PURE__ */ jsx(Card, { padding: "$3", children: /* @__PURE__ */ jsxs(XStack, { gap: "$3", alignItems: "center", children: [
+      /* @__PURE__ */ jsx(Spinner, { size: "sm" }),
+      /* @__PURE__ */ jsx(Text, { children: step ?? "Working\u2026" })
+    ] }) });
+  }
+  if (error) return /* @__PURE__ */ jsx(Alert, { type: "error", title: "That did not work", message: error });
+  if (outcome) {
+    return /* @__PURE__ */ jsxs(YStack, { gap: "$2", children: [
+      /* @__PURE__ */ jsx(Alert, { type: outcome.kind === "success" ? "success" : "warning", message: outcome.message }),
+      outcome.txUrl && /* @__PURE__ */ jsx(Anchor, { href: outcome.txUrl, children: /* @__PURE__ */ jsx(Text, { children: "View transaction on Arbiscan" }) })
+    ] });
+  }
+  return null;
+}
+function PrivateTransfersView({ state }) {
+  const { settings, address, isConnected, onRightChain, onboarded, busy } = state;
+  return /* @__PURE__ */ jsxs(YStack, { gap: "$3", width: "100%", children: [
+    /* @__PURE__ */ jsxs(XStack, { justifyContent: "space-between", alignItems: "center", gap: "$2", children: [
+      /* @__PURE__ */ jsx(Heading, { level: 5, children: "Private transfers" }),
+      /* @__PURE__ */ jsx(Badge, { type: "info", children: /* @__PURE__ */ jsx(BadgeText, { children: settings.chainName }) })
+    ] }),
+    address && /* @__PURE__ */ jsxs(Text, { variant: "caption", children: [
+      "Account ",
+      shortAddress(address)
+    ] }),
+    !isConnected ? /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
+      /* @__PURE__ */ jsx(Text, { children: "Connect a wallet to use private transfers." }),
+      /* @__PURE__ */ jsx(Button, { fullWidth: true, onPress: () => void state.connect(), children: /* @__PURE__ */ jsx(ButtonText, { children: "Connect wallet" }) })
+    ] }) : !onRightChain ? /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
+      /* @__PURE__ */ jsxs(Text, { children: [
+        "Private transfers run on ",
+        settings.chainName,
+        " for now."
+      ] }),
+      /* @__PURE__ */ jsx(Button, { fullWidth: true, onPress: () => void state.switchToChain(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
+        "Switch to ",
+        settings.chainName
+      ] }) })
+    ] }) : /* @__PURE__ */ jsxs(Fragment, { children: [
+      !onboarded && /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
+        /* @__PURE__ */ jsx(Heading, { level: 5, children: "Set up your private balance" }),
+        /* @__PURE__ */ jsx(Text, { secondary: true, children: "Your wallet signs one message. Bubble, Soda Labs' MPC network, returns an encryption key that only this account can rebuild. It is stored in this browser." }),
+        /* @__PURE__ */ jsx(Button, { fullWidth: true, disabled: busy, onPress: () => void state.onboard(), children: /* @__PURE__ */ jsx(ButtonText, { children: "Set up private balance" }) })
+      ] }),
+      /* @__PURE__ */ jsx(BalancesCard, { state }),
+      onboarded && /* @__PURE__ */ jsx(ActionForm, { state })
+    ] }),
+    /* @__PURE__ */ jsx(StatusArea, { state })
+  ] });
+}
+
+// src/PrivateTransfersWidget.tsx
+import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+function PrivateTransfersInner({ settings }) {
+  const state = usePrivateTransfers(settings);
+  return /* @__PURE__ */ jsx2(PrivateTransfersView, { state });
+}
+function PrivateTransfersWidget({
+  provider,
+  config,
+  themeOverrides,
+  defaultTheme = "dark",
+  bubble
+}) {
+  const bubbleKey = JSON.stringify(bubble ?? {});
+  const settings = useMemo2(() => resolveBubbleSettings(bubble), [bubbleKey]);
+  return /* @__PURE__ */ jsx2(GoodWidgetProvider, { provider, config, themeOverrides, defaultTheme, children: /* @__PURE__ */ jsxs2(YStack2, { padding: "$4", width: "100%", children: [
+    /* @__PURE__ */ jsx2(PrivateTransfersInner, { settings }),
+    /* @__PURE__ */ jsx2(WidgetVersion, { name: "Private Transfers", version })
+  ] }) });
+}
+
+export {
+  ARBITRUM_SEPOLIA_BUBBLE,
+  resolveBubbleSettings,
+  encryptUint256,
+  decryptOutput,
+  buildConfidentialAmountInput,
+  BubbleProxyError,
+  createBubbleProxyClient,
+  createLocalUserKeyStore,
+  SodaClient,
+  usePrivateTransfers,
+  PrivateTransfersWidget
+};
+//# sourceMappingURL=chunk-WTJOVCM5.js.map

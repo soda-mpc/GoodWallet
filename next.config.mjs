@@ -11,6 +11,7 @@ const nextConfig = {
     "@goodwidget/ai-credits-widget",
     "@goodwidget/goodreserve-widget",
     "@goodwidget/streaming-widget",
+    "@goodwidget/private-transfers-widget",
     "@goodwidget/core",
     "@goodwidget/embed",
     "@goodwidget/ui",
@@ -69,6 +70,16 @@ const nextConfig = {
       source: "/privacy-policy",
       destination: "https://gooddollar.org/privacy-policy",
       permanent: true,
+    },
+  ],
+  // The Bubble MPC proxy (Soda Labs private transfers widget) sends no CORS headers, so the widget calls it
+  // through this same-origin path.
+  rewrites: async () => [
+    {
+      source: "/bubble/:path*",
+      destination: `${
+        process.env.BUBBLE_PROXY_URL ?? "https://proxy.testnet.bubble.sodalabs.xyz"
+      }/:path*`,
     },
   ],
   headers: async () => {

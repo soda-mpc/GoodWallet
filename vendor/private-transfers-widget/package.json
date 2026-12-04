@@ -1,0 +1,50 @@
+{
+  "name": "@goodwidget/private-transfers-widget",
+  "version": "0.1.0",
+  "description": "Private (confidential) transfers through Soda Labs' Bubble MPC network: shield, send privately, unshield",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GoodDollar/GoodWidget.git",
+    "directory": "packages/private-transfers-widget"
+  },
+  "files": [
+    "dist",
+    "integration-manifest.json"
+  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "./dist/register.js",
+    "./dist/register.cjs"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js",
+      "require": "./dist/element.cjs"
+    },
+    "./register": {
+      "types": "./dist/register.d.ts",
+      "import": "./dist/register.js",
+      "require": "./dist/register.cjs"
+    },
+    "./integration-manifest": "./integration-manifest.json"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
+  },
+  "dependencies": {
+    "@goodwidget/core": "0.1.7",
+    "@goodwidget/embed": "0.1.6",
+    "@goodwidget/ui": "0.1.10",
+    "viem": "^2.0.0"
+  }
+}

@@ -1,4 +1,5 @@
 import {
+  ARBITRUM_SEPOLIA_CHAIN_ID,
   BASE_CHAIN_ID,
   CELO_CHAIN_ID,
   ETHEREUM_CHAIN_ID,
@@ -34,4 +35,6 @@ export const WIDGET_EVM_CHAIN_IDS = new Set<number>([
   CELO_CHAIN_ID,
   FUSE_CHAIN_ID,
   XDC_CHAIN_ID,
+  // Testnet: Soda Labs Bubble private transfers (confidential token test deployment).
+  ARBITRUM_SEPOLIA_CHAIN_ID,
 ])

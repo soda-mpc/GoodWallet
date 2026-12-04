@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import type { IconName } from "ui"
 
 import {
+  ARBITRUM_SEPOLIA_CHAIN_ID,
   BASE_CHAIN_ID,
   CELO_CHAIN_ID,
   FUSE_CHAIN_ID,
@@ -303,6 +304,42 @@ const streamingWidget = defineWidget({
   },
 })
 
+/**
+ * Soda Labs private transfers: shield, send and unshield ERC-7984 confidential tokens through the Bubble MPC
+ * network. Bubble proxy calls go through the same-origin `/bubble` rewrite (next.config.mjs), because the proxy
+ * sends no CORS headers.
+ */
+const privateTransfersWidget = defineWidget({
+  widgetId: "goodwidget.private-transfers",
+  packageName: "@goodwidget/private-transfers-widget",
+  packageVersion: "0.1.0",
+  routeSlug: "private-transfers",
+  displayName: "Private",
+  description: "Shield, send and unshield tokens with encrypted amounts",
+  dashboardVisible: readBooleanEnv(
+    process.env.NEXT_PUBLIC_PRIVATE_TRANSFERS_WIDGET_DASHBOARD_ENABLED,
+    false,
+  ),
+  icon: { kind: "system", name: "Privacy" },
+  integrationMode: "web-component",
+  entry: {
+    tagName: "gw-private-transfers",
+    load: () => import("@goodwidget/private-transfers-widget/register"),
+  },
+  providerPolicy: {
+    chainIds: [ARBITRUM_SEPOLIA_CHAIN_ID],
+    requiredMethods: WIDGET_PROVIDER_METHOD_LIST,
+  },
+  elementProps: {
+    bubble: {
+      proxyUrl: "/bubble",
+      readRpcUrl:
+        process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL ||
+        "https://sepolia-rollup.arbitrum.io/rpc",
+    },
+  },
+})
+
 export const WIDGETS: readonly RegisteredWidget[] =
   process.env.NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE === "true"
     ? [testFixtureWidget]
@@ -311,6 +348,7 @@ export const WIDGETS: readonly RegisteredWidget[] =
         aiCreditsWidget,
         goodReserveWidget,
         streamingWidget,
+        privateTransfersWidget,
       ]
 export const widgetRegistry = createWidgetRegistry(WIDGETS)
 
