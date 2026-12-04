@@ -9,6 +9,9 @@ import {
   useRef,
 } from "react"
 
+import { refreshAmounts } from "@/hooks/useTokenBalances/stores/amountsStore"
+import { tokensStore } from "@/hooks/useTokenBalances/stores/tokensStore"
+import { sessionState } from "@/login/context/SessionContext/storage"
 import { useSessionContext } from "@/login/hooks/context"
 import { openWalletConnectDialog } from "@/sections/WalletConnect/store/walletConnectDialogStore"
 
@@ -82,6 +85,21 @@ export const WidgetProvider = ({
       })
     }
   }, [provider])
+
+  // Widget transactions change balances the home screen only re-reads every few minutes. Refresh the widget's
+  // chains when the user leaves the widget, so the home screen is current when they see it again.
+  useEffect(
+    () => () => {
+      for (const chainId of chainIds) {
+        void refreshAmounts(
+          tokensStore.tokens,
+          sessionState.addresses,
+          chainId,
+        ).catch((error: unknown) => console.error(error))
+      }
+    },
+    [chainIds],
+  )
 
   if (!provider || !evmSigner) return null
   return (
