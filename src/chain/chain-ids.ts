@@ -8,6 +8,7 @@ export const BASE_CHAIN_ID = 8453 as const
 export const CELO_CHAIN_ID = 42220 as const
 export const SEPOLIA_CHAIN_ID = 11155111 as const
 export const HOODI_CHAIN_ID = 560048 as const
+export const ARBITRUM_SEPOLIA_CHAIN_ID = 421614 as const
 
 //Chain IDs are taken from LiFi
 export const BITCOIN_CHAIN_ID = 20000000000001 as const

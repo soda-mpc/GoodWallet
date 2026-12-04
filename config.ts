@@ -2,6 +2,7 @@ import type { RpcUrls } from "ethers-utils"
 import { setCustomRpcUrls } from "ethers-utils/config"
 import type { ClaimConfig } from "gooddollar"
 import {
+  ARBITRUM_SEPOLIA_CHAIN_ID,
   BASE_CHAIN_ID,
   BITCOIN_CHAIN_ID,
   BNB_CHAIN_ID,
@@ -74,13 +75,18 @@ const enabledLoginOptions: EnabledLoginOptions = {
   },
 }
 
+const enabledChainIds = process.env.NEXT_PUBLIC_ENABLED_CHAIN_IDS?.split(",")
+  .map((id) => Number(id.trim()))
+  .filter((id) => Number.isSafeInteger(id) && id > 0)
+const enabledChainIdsOrAll =
+  enabledChainIds && enabledChainIds.length > 0 ? enabledChainIds : undefined
+
 const includeTestnetTokens =
   process.env.NEXT_PUBLIC_INCLUDE_TESTNET_TOKENS === "true"
 
 // Enables deterministic UI states exclusively for the Playwright test server.
 const playwrightTestMode =
   process.env.NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE === "true"
-
 const lifiConfig = {
   apiUrl: "https://li.quest/v1",
   chainTypes: ["EVM", "UTXO", "SVM"],
@@ -117,6 +123,9 @@ const rpcUrls: RpcUrls = {
   [String(SEPOLIA_CHAIN_ID)]: process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL as string,
   [String(HOODI_CHAIN_ID)]: process.env.NEXT_PUBLIC_HOODI_RPC_URL as string,
   [String(POLYGON_CHAIN_ID)]: process.env.NEXT_PUBLIC_POLYGON_RPC_URL as string,
+  [String(ARBITRUM_SEPOLIA_CHAIN_ID)]:
+    process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL ||
+    "https://sepolia-rollup.arbitrum.io/rpc",
   [String(BNB_CHAIN_ID)]: process.env.NEXT_PUBLIC_BNB_RPC_URL as string,
   [String(OPTIMISM_CHAIN_ID)]: process.env
     .NEXT_PUBLIC_OPTIMISM_RPC_URL as string,
@@ -217,6 +226,7 @@ export const config = Object.freeze({
   env,
   includeTestnetTokens,
   playwrightTestMode,
+  enabledChainIds: enabledChainIdsOrAll,
   enabledLoginOptions,
   lifiConfig,
   alchemyConfig,

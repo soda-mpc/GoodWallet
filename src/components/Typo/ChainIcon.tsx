@@ -1,6 +1,7 @@
 import { Icon, type IconName } from "ui"
 
 import {
+  ARBITRUM_SEPOLIA_CHAIN_ID,
   BASE_CHAIN_ID,
   BITCOIN_CHAIN_ID,
   BITCOIN_TESTNET_CHAIN_ID,
@@ -27,6 +28,7 @@ export const getChainIcon = (chainId: number | null): IconName => {
     case ETHEREUM_CHAIN_ID:
     case SEPOLIA_CHAIN_ID:
     case HOODI_CHAIN_ID:
+    case ARBITRUM_SEPOLIA_CHAIN_ID:
       return "ethChain"
     case OPTIMISM_CHAIN_ID:
       return "optimismChain"

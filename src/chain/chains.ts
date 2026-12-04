@@ -1,5 +1,6 @@
 import { defineChain } from "viem"
 import {
+  arbitrumSepolia,
   base,
   bsc,
   celo,
@@ -15,6 +16,7 @@ import {
 import { config } from "@/config"
 
 import {
+  ARBITRUM_SEPOLIA_CHAIN_ID,
   BASE_CHAIN_ID,
   BITCOIN_CHAIN_ID,
   BITCOIN_TESTNET_CHAIN_ID,
@@ -156,6 +158,19 @@ export const SEPOLIA = {
     default: {
       name: "explorer",
       url: "https://sepolia.etherscan.io/",
+    },
+  },
+}
+
+// Soda Labs Bubble private transfers run here for now (the confidential token test deployment).
+export const ARBITRUM_SEPOLIA: Chain = {
+  ...arbitrumSepolia,
+  family: EVM_FAMILY,
+  tvl: 0,
+  blockExplorers: {
+    default: {
+      name: "explorer",
+      url: "https://sepolia.arbiscan.io/",
     },
   },
 }
@@ -422,6 +437,7 @@ export const ALL = Object.freeze(
     [CELO_CHAIN_ID, CELO],
     [SEPOLIA_CHAIN_ID, SEPOLIA],
     [HOODI_CHAIN_ID, HOODI],
+    [ARBITRUM_SEPOLIA_CHAIN_ID, ARBITRUM_SEPOLIA],
     [BASE_CHAIN_ID, BASE],
     [DOGE_CHAIN_ID, DOGE],
     [DOGE_TESTNET_CHAIN_ID, DOGE_TESTNET],
@@ -438,7 +454,20 @@ const MAINNETS = new Map<number, Chain>(
   Array.from(ALL).filter(([, chain]) => !chain.testnet),
 )
 
-export const AVAILABLE_CHAINS = config.includeTestnetTokens ? ALL : MAINNETS
+const NETWORK_CHAINS = config.includeTestnetTokens ? ALL : MAINNETS
+
+/**
+ * Optional allowlist (NEXT_PUBLIC_ENABLED_CHAIN_IDS, comma-separated chain IDs). Used for demo and local builds that
+ * have no RPC or API keys for some chains; when unset, every chain of the network is available.
+ */
+export const AVAILABLE_CHAINS: ReadonlyMap<number, Chain> =
+  config.enabledChainIds
+    ? new Map(
+        Array.from(NETWORK_CHAINS).filter(([chainId]) =>
+          config.enabledChainIds?.includes(chainId),
+        ),
+      )
+    : NETWORK_CHAINS
 export const AVAILABLE_EVM_CHAINS = new Map<number, Chain>(
   Array.from(AVAILABLE_CHAINS).filter(
     ([, chain]) => chain.family === EVM_FAMILY,

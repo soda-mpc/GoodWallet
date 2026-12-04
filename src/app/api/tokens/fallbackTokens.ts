@@ -1,4 +1,5 @@
 import {
+  ARBITRUM_SEPOLIA_CHAIN_ID,
   BITCOIN_CHAIN_ID,
   BITCOIN_TESTNET_CHAIN_ID,
   CELO_CHAIN_ID,
@@ -236,6 +237,30 @@ const sepoliaFallbackTokens = new NormalizedAddressMap("EVM", [
   ],
 ])
 
+// Soda Labs Bubble test deployment: TUSDC is the public test token that cTUSDC (ERC-7984) wraps.
+const arbitrumSepoliaFallbackTokens = new NormalizedAddressMap("EVM", [
+  [
+    ZERO_ADDRESS,
+    {
+      symbol: "ETH",
+      decimals: 18,
+      name: "Arbitrum Sepolia",
+      logoURI:
+        "https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2/logo.png",
+    },
+  ],
+  [
+    "0x4ed6d719d16c157f90331dd438f70c9119056876",
+    {
+      symbol: "TUSDC",
+      decimals: 18,
+      name: "Test USDC (Bubble)",
+      logoURI:
+        "https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/logo.png",
+    },
+  ],
+])
+
 const hoodiFallbackTokens = new NormalizedAddressMap("EVM", [
   [
     ZERO_ADDRESS,
@@ -374,6 +399,7 @@ export const FALLBACK_TOKENS = new Map<
   [XDC_CHAIN_ID, xdcFallbackTokens],
   [SEPOLIA_CHAIN_ID, sepoliaFallbackTokens],
   [HOODI_CHAIN_ID, hoodiFallbackTokens],
+  [ARBITRUM_SEPOLIA_CHAIN_ID, arbitrumSepoliaFallbackTokens],
   [BITCOIN_CHAIN_ID, bitcoinFallbackTokens],
   [BITCOIN_TESTNET_CHAIN_ID, bitcoinTestnetFallbackTokens],
   [DOGE_CHAIN_ID, dogeFallbackTokens],
