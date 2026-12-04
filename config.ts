@@ -60,6 +60,11 @@ type EnabledLoginOptions = {
     masterSeed: string
     userName: string
     profileImage: string
+    /**
+     * Local testing only: when set, the test login signs EVM transactions with this key instead of the one
+     * derived from `masterSeed`, so a funded testnet wallet can be reused. Never set it in a deployed build.
+     */
+    evmPrivateKey?: string
   }
 }
 
@@ -72,6 +77,7 @@ const enabledLoginOptions: EnabledLoginOptions = {
     userName: process.env.NEXT_PUBLIC_TEST_LOGIN_USER_NAME as string,
     profileImage: process.env.NEXT_PUBLIC_TEST_LOGIN_PROFILE_IMAGE as string,
     enabled: process.env.NEXT_PUBLIC_TEST_LOGIN_ENABLED === "true",
+    evmPrivateKey: process.env.NEXT_PUBLIC_TEST_LOGIN_EVM_PRIVATE_KEY,
   },
 }
 

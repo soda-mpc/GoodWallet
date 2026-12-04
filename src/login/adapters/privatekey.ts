@@ -119,6 +119,23 @@ const createKeyPairSignerWithFallback = async (privateKey: Buffer) => {
   return await createKeyPairSignerFromBytes(secretKey)
 }
 
+/**
+ * Local testing only. The test login ("master_seed") can sign EVM transactions with a fixed, funded testnet key
+ * from NEXT_PUBLIC_TEST_LOGIN_EVM_PRIVATE_KEY instead of the key derived from the master seed. Other chains keep
+ * the derived keys. Real logins never use this path.
+ */
+const getTestLoginEvmKeyOverride = (authProvider: string) => {
+  const { testLogin } = config.enabledLoginOptions
+  if (
+    authProvider !== "master_seed" ||
+    !testLogin.enabled ||
+    !testLogin.evmPrivateKey
+  ) {
+    return undefined
+  }
+  return testLogin.evmPrivateKey
+}
+
 export const getPrivateKeySession = async (
   masterSeed: string,
   sessionOrigin: string,
@@ -127,7 +144,9 @@ export const getPrivateKeySession = async (
   profileImage?: string,
 ): Promise<ISignerSession> => {
   const evmPrivateKey = getPrivateKey("EVM", masterSeed)
-  const evmWallet = new Wallet(evmPrivateKey.toString("hex"))
+  const evmWallet = new Wallet(
+    getTestLoginEvmKeyOverride(authProvider) ?? evmPrivateKey.toString("hex"),
+  )
   const btcPrivKey = getPrivateKey("BTC", masterSeed)
   const btcKeyPair = ECPair.fromPrivateKey(btcPrivKey, {
     network: networks.bitcoin,
