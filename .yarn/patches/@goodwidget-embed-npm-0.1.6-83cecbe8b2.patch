@@ -1,0 +1,80 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 5ce076d6bb6527565d8b57828e54d4a162caf6ba..1c2f66e5f0ae6c906833d4ba12d53935dede50e6 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -269,6 +269,7 @@ function createMiniAppElement(App, options = {}) {
+   class GoodWidgetElement extends HTMLElementBase {
+     static themeManifest = manifest;
+     #root = null;
++    #unmountScheduled = false;
+     #mountPoint = null;
+     #shadow = null;
+     #provider = null;
+@@ -351,7 +352,8 @@ function createMiniAppElement(App, options = {}) {
+         this.#cssOverrides = overrides;
+         this.#render();
+       });
+-      this.#root = import_client.default.createRoot(this.#mountPoint);
++      this.#unmountScheduled = false;
++      this.#root ??= import_client.default.createRoot(this.#mountPoint);
+       this.#render();
+     }
+     disconnectedCallback() {
+@@ -359,8 +361,15 @@ function createMiniAppElement(App, options = {}) {
+       this.#disconnectObserver = null;
+       this.#disconnectStyleSync?.();
+       this.#disconnectStyleSync = null;
+-      this.#root?.unmount();
+-      this.#root = null;
++      if (!this.#root || this.#unmountScheduled) return;
++      this.#unmountScheduled = true;
++      queueMicrotask(() => {
++        if (!this.#unmountScheduled) return;
++        this.#unmountScheduled = false;
++        const root = this.#root;
++        this.#root = null;
++        root?.unmount();
++      });
+     }
+     attributeChangedCallback(name, _old, value) {
+       const propName = toCamelCase(name);
+diff --git a/dist/index.js b/dist/index.js
+index 2ab1080162ecee82babd1d9b2910f00ac4bc89db..5b225237baa4614df1a577ab5d91f0bc60183311 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -227,6 +227,7 @@ function createMiniAppElement(App, options = {}) {
+   class GoodWidgetElement extends HTMLElementBase {
+     static themeManifest = manifest;
+     #root = null;
++    #unmountScheduled = false;
+     #mountPoint = null;
+     #shadow = null;
+     #provider = null;
+@@ -309,7 +310,8 @@ function createMiniAppElement(App, options = {}) {
+         this.#cssOverrides = overrides;
+         this.#render();
+       });
+-      this.#root = ReactDOM.createRoot(this.#mountPoint);
++      this.#unmountScheduled = false;
++      this.#root ??= ReactDOM.createRoot(this.#mountPoint);
+       this.#render();
+     }
+     disconnectedCallback() {
+@@ -317,8 +319,15 @@ function createMiniAppElement(App, options = {}) {
+       this.#disconnectObserver = null;
+       this.#disconnectStyleSync?.();
+       this.#disconnectStyleSync = null;
+-      this.#root?.unmount();
+-      this.#root = null;
++      if (!this.#root || this.#unmountScheduled) return;
++      this.#unmountScheduled = true;
++      queueMicrotask(() => {
++        if (!this.#unmountScheduled) return;
++        this.#unmountScheduled = false;
++        const root = this.#root;
++        this.#root = null;
++        root?.unmount();
++      });
+     }
+     attributeChangedCallback(name, _old, value) {
+       const propName = toCamelCase(name);

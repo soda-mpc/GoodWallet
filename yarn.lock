@@ -1036,6 +1036,25 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@goodwidget/embed@patch:@goodwidget/embed@npm%3A0.1.6#~/.yarn/patches/@goodwidget-embed-npm-0.1.6-83cecbe8b2.patch":
+  version: 0.1.6
+  resolution: "@goodwidget/embed@patch:@goodwidget/embed@npm%3A0.1.6#~/.yarn/patches/@goodwidget-embed-npm-0.1.6-83cecbe8b2.patch::version=0.1.6&hash=708df9"
+  dependencies:
+    "@goodwidget/core": "npm:0.1.7"
+    "@goodwidget/ui": "npm:0.1.10"
+    "@r2wc/react-to-web-component": "npm:^2.0.3"
+    "@reown/appkit": "npm:^1.8.22"
+    "@reown/appkit-adapter-wagmi": "npm:^1.8.22"
+    "@tanstack/react-query": "npm:^5.101.2"
+    viem: "npm:^2.0.0"
+    wagmi: "npm:^3.7.1"
+  peerDependencies:
+    react: ">=18.0.0"
+    react-dom: ">=18.0.0"
+  checksum: 10c0/5b4c72bea132c5cba1899e6852e08af5574223251f73adf55f3e1b12983bbc0a1d4043bdd946efffcbdcde78dbbee9bb19fa071088ca967c1118e21088297295
+  languageName: node
+  linkType: hard
+
 "@goodwidget/goodreserve-widget@npm:0.1.9":
   version: 0.1.9
   resolution: "@goodwidget/goodreserve-widget@npm:0.1.9"
@@ -10007,7 +10026,7 @@ __metadata:
     "@gooddollar/goodprotocol": "npm:^2.2.0"
     "@goodwidget/ai-credits-widget": "npm:0.1.18"
     "@goodwidget/core": "npm:0.1.7"
-    "@goodwidget/embed": "npm:0.1.6"
+    "@goodwidget/embed": "patch:@goodwidget/embed@npm%3A0.1.6#~/.yarn/patches/@goodwidget-embed-npm-0.1.6-83cecbe8b2.patch"
     "@goodwidget/goodreserve-widget": "npm:0.1.9"
     "@goodwidget/private-transfers-widget": "file:./vendor/private-transfers-widget"
     "@goodwidget/streaming-widget": "npm:0.1.3"
