@@ -8,6 +8,7 @@ import {
   FUSE_CHAIN_ID,
   XDC_CHAIN_ID,
 } from "@/chain/chain-ids"
+import { AVAILABLE_CHAINS } from "@/chain/chains"
 
 import type { ReactWidgetLoader, WebComponentWidgetLoader } from "./hostTypes"
 import {
@@ -305,9 +306,31 @@ const streamingWidget = defineWidget({
 })
 
 /**
+ * Bubble networks the private transfers widget supports, Celo first: the widget provider starts on chainIds[0]. Only
+ * the ones this GoodWallet build enables (AVAILABLE_CHAINS: NEXT_PUBLIC_INCLUDE_TESTNET_TOKENS and
+ * NEXT_PUBLIC_ENABLED_CHAIN_IDS) reach the widget, so Arbitrum Sepolia appears only in testnet builds. Bubble proxy
+ * calls go through same-origin rewrites (next.config.mjs), because the proxies send no CORS headers.
+ */
+const PRIVATE_TRANSFERS_NETWORKS = [
+  {
+    chainId: CELO_CHAIN_ID,
+    proxyUrl: "/bubble-celo",
+    readRpcUrl:
+      process.env.NEXT_PUBLIC_CELO_RPC_URL || "https://forno.celo.org",
+  },
+  {
+    chainId: ARBITRUM_SEPOLIA_CHAIN_ID,
+    proxyUrl: "/bubble",
+    readRpcUrl:
+      process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL ||
+      "https://sepolia-rollup.arbitrum.io/rpc",
+  },
+].filter((network) => AVAILABLE_CHAINS.has(network.chainId))
+
+/**
  * Soda Labs private transfers: shield, send and unshield ERC-7984 confidential tokens through the Bubble MPC
- * network. Bubble proxy calls go through the same-origin `/bubble` rewrite (next.config.mjs), because the proxy
- * sends no CORS headers.
+ * network (cG$ and cUSD₮ on Celo, test tokens on Arbitrum Sepolia). The user picks a token and its network becomes
+ * the widget provider's chain, as in the wallet; there is no separate network switch.
  */
 const privateTransfersWidget = defineWidget({
   widgetId: "goodwidget.private-transfers",
@@ -327,16 +350,11 @@ const privateTransfersWidget = defineWidget({
     load: () => import("@goodwidget/private-transfers-widget/register"),
   },
   providerPolicy: {
-    chainIds: [ARBITRUM_SEPOLIA_CHAIN_ID],
+    chainIds: PRIVATE_TRANSFERS_NETWORKS.map((network) => network.chainId),
     requiredMethods: WIDGET_PROVIDER_METHOD_LIST,
   },
   elementProps: {
-    bubble: {
-      proxyUrl: "/bubble",
-      readRpcUrl:
-        process.env.NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC_URL ||
-        "https://sepolia-rollup.arbitrum.io/rpc",
-    },
+    bubble: PRIVATE_TRANSFERS_NETWORKS,
   },
 })
 
@@ -348,7 +366,10 @@ export const WIDGETS: readonly RegisteredWidget[] =
         aiCreditsWidget,
         goodReserveWidget,
         streamingWidget,
-        privateTransfersWidget,
+        // Left out when this build enables none of its networks.
+        ...(PRIVATE_TRANSFERS_NETWORKS.length > 0
+          ? [privateTransfersWidget]
+          : []),
       ]
 export const widgetRegistry = createWidgetRegistry(WIDGETS)
 

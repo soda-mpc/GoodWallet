@@ -3,11 +3,14 @@ import {
 } from "./chunk-WZ3OG7CV.js";
 
 // src/soda/config.ts
-import { arbitrumSepolia } from "viem/chains";
+import { arbitrumSepolia, celo } from "viem/chains";
 var ARBITRUM_SEPOLIA_BUBBLE = {
   chainId: arbitrumSepolia.id,
   chainName: "Arbitrum Sepolia",
+  testnet: true,
+  nativeSymbol: "ETH",
   explorerUrl: "https://sepolia.arbiscan.io",
+  explorerName: "Arbiscan",
   readRpcUrl: "https://sepolia-rollup.arbitrum.io/rpc",
   proxyUrl: "https://proxy.testnet.bubble.sodalabs.xyz",
   keyEnvironment: "proxy.testnet.bubble.sodalabs.xyz",
@@ -23,10 +26,68 @@ var ARBITRUM_SEPOLIA_BUBBLE = {
     }
   ]
 };
-var resolveBubbleSettings = (overrides) => ({
-  ...ARBITRUM_SEPOLIA_BUBBLE,
-  ...Object.fromEntries(Object.entries(overrides ?? {}).filter(([, value]) => value !== void 0))
-});
+var CELO_BUBBLE = {
+  chainId: celo.id,
+  chainName: "Celo",
+  testnet: false,
+  nativeSymbol: "CELO",
+  explorerUrl: "https://celoscan.io",
+  explorerName: "Celoscan",
+  readRpcUrl: "https://forno.celo.org",
+  proxyUrl: "https://proxy.bubble.sodalabs.xyz",
+  keyEnvironment: "proxy.bubble.sodalabs.xyz",
+  tokens: [
+    {
+      confidential: "0x82b9CEb1962A9D2E5c3ae0b5c77Daa3cd20227d9",
+      confidentialSymbol: "cG$",
+      confidentialDecimals: 18,
+      underlying: "0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A",
+      underlyingSymbol: "G$",
+      underlyingDecimals: 18
+    },
+    {
+      confidential: "0xB48A192f6EEde2E29FEd975f34C1DeBA94Fe9Ea6",
+      confidentialSymbol: "cUSDT",
+      confidentialDecimals: 6,
+      underlying: "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      underlyingSymbol: "USD\u20AE",
+      underlyingDecimals: 6
+    }
+  ]
+};
+var BUBBLE_PRESETS = {
+  [ARBITRUM_SEPOLIA_BUBBLE.chainId]: ARBITRUM_SEPOLIA_BUBBLE,
+  [CELO_BUBBLE.chainId]: CELO_BUBBLE
+};
+var definedEntries = (input) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== void 0));
+var resolveBubbleSettings = (input) => {
+  const overrides = definedEntries(input ?? {});
+  const chainId = overrides.chainId ?? ARBITRUM_SEPOLIA_BUBBLE.chainId;
+  const preset = BUBBLE_PRESETS[chainId];
+  const defaults = {
+    testnet: false,
+    nativeSymbol: "ETH",
+    explorerUrl: "",
+    explorerName: "the explorer"
+  };
+  const settings = { ...defaults, ...preset, ...overrides, chainId };
+  const missing = ["chainName", "readRpcUrl", "proxyUrl", "keyEnvironment", "tokens"].filter(
+    (key) => settings[key] === void 0
+  );
+  if (missing.length > 0) {
+    throw new Error(`Bubble network ${chainId} has no preset; also pass ${missing.join(", ")}`);
+  }
+  return settings.testnet ? settings : { ...settings, tokens: settings.tokens.map((token) => ({ ...token, mintable: false })) };
+};
+var resolveBubbleNetworks = (input) => {
+  const inputs = Array.isArray(input) ? input : [input ?? {}];
+  const networks = [];
+  for (const entry of inputs.length > 0 ? inputs : [{}]) {
+    const settings = resolveBubbleSettings(entry);
+    if (!networks.some((network) => network.chainId === settings.chainId)) networks.push(settings);
+  }
+  return networks;
+};
 
 // src/soda/crypto.ts
 import { encodeAbiParameters, keccak256 } from "viem";
@@ -315,7 +376,7 @@ var SodaClient = class {
     const chain = defineChain({
       id: settings.chainId,
       name: settings.chainName,
-      nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+      nativeCurrency: { name: settings.nativeSymbol, symbol: settings.nativeSymbol, decimals: 18 },
       rpcUrls: { default: { http: [settings.readRpcUrl] } },
       blockExplorers: { default: { name: "Explorer", url: settings.explorerUrl } }
     });
@@ -409,7 +470,7 @@ var SodaClient = class {
   }
   /** Testnet only: mints the mock underlying token to the account. */
   async mintTestTokens(token, amount, onStep) {
-    if (!token.mintable) throw new Error(`${token.underlyingSymbol} cannot be minted.`);
+    if (!this.settings.testnet || !token.mintable) throw new Error(`${token.underlyingSymbol} cannot be minted.`);
     onStep?.("Confirm the mint in your wallet");
     const hash = await this.#send(
       token.underlying,
@@ -553,15 +614,20 @@ var formatAmount = (value, decimals, maxFraction = 4) => {
   const trimmed = fraction.slice(0, maxFraction).replace(/0+$/, "");
   return trimmed ? `${whole}.${trimmed}` : whole;
 };
-var errorMessage = (error) => {
+var errorMessage = (error, settings) => {
   const message = error instanceof Error ? error.message : String(error);
   if (/user rejected|denied|rejected the request|did not approve/i.test(message)) return "You rejected the request in your wallet.";
-  if (/insufficient funds/i.test(message)) return "Not enough ETH on Arbitrum Sepolia to pay for gas.";
+  if (/insufficient funds/i.test(message)) return `Not enough ${settings.nativeSymbol} on ${settings.chainName} to pay for gas.`;
   return message.split("\n")[0] ?? message;
 };
-function usePrivateTransfers(settings) {
+function usePrivateTransfers(networks) {
   const { address, chainId, isConnected, provider, connect, switchChain } = useWallet();
-  const token = settings.tokens[0];
+  const [pickedChainId, setPickedChainId] = useState(null);
+  const walletNetwork = networks.find((network) => network.chainId === chainId);
+  const settings = walletNetwork ?? networks.find((network) => network.chainId === pickedChainId) ?? networks[0];
+  const [tokenIndexByChain, setTokenIndexByChain] = useState({});
+  const tokenIndex = Math.min(tokenIndexByChain[settings.chainId] ?? 0, settings.tokens.length - 1);
+  const token = settings.tokens[tokenIndex];
   const onRightChain = chainId === settings.chainId;
   const client = useMemo(() => {
     if (!provider || !address) return null;
@@ -591,11 +657,11 @@ function usePrivateTransfers(settings) {
       const next = await client.readBalances(token);
       if (id === refreshId.current) setBalances(next);
     } catch (reason) {
-      if (id === refreshId.current) setBalancesError(errorMessage(reason));
+      if (id === refreshId.current) setBalancesError(errorMessage(reason, settings));
     } finally {
       if (id === refreshId.current) setLoadingBalances(false);
     }
-  }, [client, token]);
+  }, [client, token, settings]);
   useEffect(() => {
     setOnboarded(client?.isOnboarded() ?? false);
     setBalances(null);
@@ -613,13 +679,13 @@ function usePrivateTransfers(settings) {
         setOutcome(await task(client));
         void refresh();
       } catch (reason) {
-        setError(errorMessage(reason));
+        setError(errorMessage(reason, settings));
       } finally {
         setStep(null);
         setBusy(false);
       }
     },
-    [client, busy, refresh]
+    [client, busy, refresh, settings]
   );
   const onboard = useCallback(
     () => run(async (soda) => {
@@ -629,8 +695,10 @@ function usePrivateTransfers(settings) {
     }),
     [run]
   );
+  const canMint = settings.testnet && Boolean(token.mintable);
   const mint = useCallback(
     () => run(async (soda) => {
+      if (!canMint) throw new Error(`${token.underlyingSymbol} is a real token and cannot be minted.`);
       const hash = await soda.mintTestTokens(token, parseUnits(TEST_MINT_AMOUNT, token.underlyingDecimals), setStep);
       return {
         kind: "success",
@@ -638,7 +706,7 @@ function usePrivateTransfers(settings) {
         txUrl: soda.explorerTxUrl(hash)
       };
     }),
-    [run, token]
+    [run, token, canMint]
   );
   const submit = useCallback(
     (action, amountText, recipient) => run(async (soda) => {
@@ -685,9 +753,42 @@ function usePrivateTransfers(settings) {
     }),
     [run, token]
   );
+  const assets = useMemo(
+    () => networks.flatMap(
+      (network) => network.tokens.map((pair, index) => ({
+        key: `${network.chainId}:${index}`,
+        chainId: network.chainId,
+        chainName: network.chainName,
+        tokenIndex: index,
+        token: pair
+      }))
+    ),
+    [networks]
+  );
+  const selectedAssetKey = `${settings.chainId}:${tokenIndex}`;
+  const selectAsset = useCallback(
+    (key) => {
+      const asset = assets.find((candidate) => candidate.key === key);
+      if (busy || !asset) return;
+      setPickedChainId(asset.chainId);
+      setTokenIndexByChain((current) => ({ ...current, [asset.chainId]: asset.tokenIndex }));
+      setOutcome(null);
+      setError(null);
+      if (isConnected && chainId !== asset.chainId) {
+        const next = networks.find((network) => network.chainId === asset.chainId);
+        switchChain(asset.chainId).catch((reason) => setError(errorMessage(reason, next)));
+      }
+    },
+    [assets, busy, networks, isConnected, chainId, switchChain]
+  );
   return {
+    networks,
     settings,
     token,
+    assets,
+    selectedAssetKey,
+    selectAsset,
+    canMint,
     address,
     isConnected,
     onRightChain,
@@ -753,8 +854,29 @@ function BalanceRow({ label, value, symbol }) {
     ] })
   ] });
 }
+function ChoiceRow({
+  label,
+  options,
+  selected,
+  disabled,
+  onSelect
+}) {
+  if (options.length < 2) return null;
+  return /* @__PURE__ */ jsx(XStack, { gap: "$2", alignItems: "center", flexWrap: "wrap", "aria-label": label, children: options.map((option) => /* @__PURE__ */ jsx(
+    Button,
+    {
+      size: "sm",
+      variant: option.key === selected ? void 0 : "outline",
+      disabled,
+      "aria-pressed": option.key === selected,
+      onPress: () => onSelect(option.key),
+      children: /* @__PURE__ */ jsx(ButtonText, { children: option.text })
+    },
+    option.key
+  )) });
+}
 function BalancesCard({ state }) {
-  const { token, balances, onboarded, loadingBalances, balancesError, busy } = state;
+  const { settings, token, balances, onboarded, loadingBalances, balancesError, busy, canMint } = state;
   return /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
     /* @__PURE__ */ jsxs(YStack, { gap: "$1", children: [
       /* @__PURE__ */ jsx(Text, { variant: "caption", children: "Private balance" }),
@@ -774,11 +896,11 @@ function BalancesCard({ state }) {
         symbol: token.underlyingSymbol
       }
     ),
-    /* @__PURE__ */ jsx(BalanceRow, { label: "Gas", value: formatAmount(balances?.native, 18, 5), symbol: "ETH" }),
+    /* @__PURE__ */ jsx(BalanceRow, { label: "Gas", value: formatAmount(balances?.native, 18, 5), symbol: settings.nativeSymbol }),
     balancesError && /* @__PURE__ */ jsx(Alert, { type: "error", message: balancesError }),
     /* @__PURE__ */ jsxs(XStack, { gap: "$2", flexWrap: "wrap", children: [
       /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: loadingBalances || busy, onPress: () => void state.refresh(), children: /* @__PURE__ */ jsx(ButtonText, { children: loadingBalances ? "Refreshing\u2026" : "Refresh" }) }),
-      token.mintable && /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: busy, onPress: () => void state.mint(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
+      canMint && /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: busy, onPress: () => void state.mint(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
         "Mint 100 test ",
         token.underlyingSymbol
       ] }) })
@@ -840,7 +962,7 @@ function ActionForm({ state }) {
   ] });
 }
 function StatusArea({ state }) {
-  const { busy, step, outcome, error } = state;
+  const { busy, step, outcome, error, settings } = state;
   if (busy) {
     return /* @__PURE__ */ jsx(Card, { padding: "$3", children: /* @__PURE__ */ jsxs(XStack, { gap: "$3", alignItems: "center", children: [
       /* @__PURE__ */ jsx(Spinner, { size: "sm" }),
@@ -851,18 +973,35 @@ function StatusArea({ state }) {
   if (outcome) {
     return /* @__PURE__ */ jsxs(YStack, { gap: "$2", children: [
       /* @__PURE__ */ jsx(Alert, { type: outcome.kind === "success" ? "success" : "warning", message: outcome.message }),
-      outcome.txUrl && /* @__PURE__ */ jsx(Anchor, { href: outcome.txUrl, children: /* @__PURE__ */ jsx(Text, { children: "View transaction on Arbiscan" }) })
+      outcome.txUrl && /* @__PURE__ */ jsx(Anchor, { href: outcome.txUrl, children: /* @__PURE__ */ jsxs(Text, { children: [
+        "View transaction on ",
+        settings.explorerName
+      ] }) })
     ] });
   }
   return null;
 }
 function PrivateTransfersView({ state }) {
-  const { settings, address, isConnected, onRightChain, onboarded, busy } = state;
+  const { networks, assets, selectedAssetKey, settings, address, isConnected, onRightChain, onboarded, busy } = state;
   return /* @__PURE__ */ jsxs(YStack, { gap: "$3", width: "100%", children: [
     /* @__PURE__ */ jsxs(XStack, { justifyContent: "space-between", alignItems: "center", gap: "$2", children: [
       /* @__PURE__ */ jsx(Heading, { level: 5, children: "Private transfers" }),
       /* @__PURE__ */ jsx(Badge, { type: "info", children: /* @__PURE__ */ jsx(BadgeText, { children: settings.chainName }) })
     ] }),
+    /* @__PURE__ */ jsx(
+      ChoiceRow,
+      {
+        label: "Token",
+        options: assets.map((asset) => ({
+          key: asset.key,
+          // The network is part of the label only when there is more than one.
+          text: networks.length > 1 ? `${asset.token.underlyingSymbol} \xB7 ${asset.chainName}` : asset.token.underlyingSymbol
+        })),
+        selected: selectedAssetKey,
+        disabled: busy,
+        onSelect: state.selectAsset
+      }
+    ),
     address && /* @__PURE__ */ jsxs(Text, { variant: "caption", children: [
       "Account ",
       shortAddress(address)
@@ -872,9 +1011,9 @@ function PrivateTransfersView({ state }) {
       /* @__PURE__ */ jsx(Button, { fullWidth: true, onPress: () => void state.connect(), children: /* @__PURE__ */ jsx(ButtonText, { children: "Connect wallet" }) })
     ] }) : !onRightChain ? /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
       /* @__PURE__ */ jsxs(Text, { children: [
-        "Private transfers run on ",
+        "Your wallet is on another network. These private balances live on ",
         settings.chainName,
-        " for now."
+        "."
       ] }),
       /* @__PURE__ */ jsx(Button, { fullWidth: true, onPress: () => void state.switchToChain(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
         "Switch to ",
@@ -895,8 +1034,8 @@ function PrivateTransfersView({ state }) {
 
 // src/PrivateTransfersWidget.tsx
 import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-function PrivateTransfersInner({ settings }) {
-  const state = usePrivateTransfers(settings);
+function PrivateTransfersInner({ networks }) {
+  const state = usePrivateTransfers(networks);
   return /* @__PURE__ */ jsx2(PrivateTransfersView, { state });
 }
 function PrivateTransfersWidget({
@@ -907,16 +1046,19 @@ function PrivateTransfersWidget({
   bubble
 }) {
   const bubbleKey = JSON.stringify(bubble ?? {});
-  const settings = useMemo2(() => resolveBubbleSettings(bubble), [bubbleKey]);
+  const networks = useMemo2(() => resolveBubbleNetworks(bubble), [bubbleKey]);
   return /* @__PURE__ */ jsx2(GoodWidgetProvider, { provider, config, themeOverrides, defaultTheme, children: /* @__PURE__ */ jsxs2(YStack2, { padding: "$4", width: "100%", children: [
-    /* @__PURE__ */ jsx2(PrivateTransfersInner, { settings }),
+    /* @__PURE__ */ jsx2(PrivateTransfersInner, { networks }),
     /* @__PURE__ */ jsx2(WidgetVersion, { name: "Private Transfers", version })
   ] }) });
 }
 
 export {
   ARBITRUM_SEPOLIA_BUBBLE,
+  CELO_BUBBLE,
+  BUBBLE_PRESETS,
   resolveBubbleSettings,
+  resolveBubbleNetworks,
   encryptUint256,
   decryptOutput,
   buildConfidentialAmountInput,
@@ -927,4 +1069,4 @@ export {
   usePrivateTransfers,
   PrivateTransfersWidget
 };
-//# sourceMappingURL=chunk-WTJOVCM5.js.map
+//# sourceMappingURL=chunk-QJWSUDYN.js.map

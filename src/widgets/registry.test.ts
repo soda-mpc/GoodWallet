@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { AVAILABLE_CHAINS } from "@/chain/chains"
+
 import { WIDGET_PROVIDER_METHOD_LIST } from "./provider/policy"
 import {
   coreDashboardActions,
@@ -357,6 +359,22 @@ describe("widget registry", () => {
       expect(streaming?.providerPolicy.requiredMethods).toEqual([
         ...WIDGET_PROVIDER_METHOD_LIST,
       ])
+    })
+  })
+
+  describe("private transfers widget", () => {
+    it("gets only the Bubble networks this build enables, Celo first", () => {
+      const widget = WIDGETS.find(
+        (w) => w.widgetId === "goodwidget.private-transfers",
+      )
+      if (!widget) return
+      const chainIds = widget.providerPolicy.chainIds
+      for (const chainId of chainIds) {
+        expect(AVAILABLE_CHAINS.has(chainId)).toBe(true)
+      }
+      if (AVAILABLE_CHAINS.has(42220)) expect(chainIds[0]).toBe(42220)
+      const networks = widget.elementProps?.bubble as { chainId: number }[]
+      expect(networks.map((network) => network.chainId)).toEqual([...chainIds])
     })
   })
 })

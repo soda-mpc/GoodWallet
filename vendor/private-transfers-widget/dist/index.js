@@ -1,6 +1,8 @@
 import {
   ARBITRUM_SEPOLIA_BUBBLE,
+  BUBBLE_PRESETS,
   BubbleProxyError,
+  CELO_BUBBLE,
   PrivateTransfersWidget,
   SodaClient,
   buildConfidentialAmountInput,
@@ -8,13 +10,16 @@ import {
   createLocalUserKeyStore,
   decryptOutput,
   encryptUint256,
+  resolveBubbleNetworks,
   resolveBubbleSettings,
   usePrivateTransfers
-} from "./chunk-WTJOVCM5.js";
+} from "./chunk-QJWSUDYN.js";
 import "./chunk-WZ3OG7CV.js";
 export {
   ARBITRUM_SEPOLIA_BUBBLE,
+  BUBBLE_PRESETS,
   BubbleProxyError,
+  CELO_BUBBLE,
   PrivateTransfersWidget,
   SodaClient,
   buildConfidentialAmountInput,
@@ -22,6 +27,7 @@ export {
   createLocalUserKeyStore,
   decryptOutput,
   encryptUint256,
+  resolveBubbleNetworks,
   resolveBubbleSettings,
   usePrivateTransfers
 };

@@ -1073,7 +1073,7 @@ __metadata:
 
 "@goodwidget/private-transfers-widget@file:./vendor/private-transfers-widget::locator=goodwallet%40workspace%3A.":
   version: 0.1.0
-  resolution: "@goodwidget/private-transfers-widget@file:./vendor/private-transfers-widget#./vendor/private-transfers-widget::hash=235108&locator=goodwallet%40workspace%3A."
+  resolution: "@goodwidget/private-transfers-widget@file:./vendor/private-transfers-widget#./vendor/private-transfers-widget::hash=fdbd55&locator=goodwallet%40workspace%3A."
   dependencies:
     "@goodwidget/core": "npm:0.1.7"
     "@goodwidget/embed": "npm:0.1.6"
@@ -1082,7 +1082,7 @@ __metadata:
   peerDependencies:
     react: ">=18.0.0"
     react-dom: ">=18.0.0"
-  checksum: 10c0/3478ee09a2a628c9e94084adb8d24ee4da5984784ffa0e9357eb3b821e551e789b1b4edf251c4541bc7968cb99c7ec9751769b2860e3bbde199b7a54ffe5e8ea
+  checksum: 10c0/c6c4f89d293ebc192de3bc9e9eb9e83028fac0cdebabac00c7a491d5ca91f7ac18fdecf34789580dfcd3f31b361c958d1c0b043a98c211444340b36e12db2013
   languageName: node
   linkType: hard
 

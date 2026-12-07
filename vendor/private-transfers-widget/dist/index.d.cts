@@ -12,13 +12,19 @@ interface ConfidentialTokenPair {
     underlying: Address;
     underlyingSymbol: string;
     underlyingDecimals: number;
-    /** Testnet mocks with an open `mint(address,uint256)`. */
+    /** Testnet mocks with an open `mint(address,uint256)`. Ignored unless the network is a testnet. */
     mintable?: boolean;
 }
 interface BubbleSettings {
     chainId: number;
     chainName: string;
+    /** Mainnet tokens are real money: the widget never offers test minting on them. */
+    testnet: boolean;
+    /** Symbol of the gas token, for balances and error messages. */
+    nativeSymbol: string;
     explorerUrl: string;
+    /** Explorer name for "View transaction on …" links. */
+    explorerName: string;
     /** Public RPC for reads (balances, receipts, logs). Signing always goes through the wallet. */
     readRpcUrl: string;
     /**
@@ -33,9 +39,24 @@ interface BubbleSettings {
     keyEnvironment: string;
     tokens: ConfidentialTokenPair[];
 }
-/** Arbitrum Sepolia: the only chain with an ERC-7984 Bubble deployment (GCACL) today. */
+/** Arbitrum Sepolia testnet: test USDC with an open mint. */
 declare const ARBITRUM_SEPOLIA_BUBBLE: BubbleSettings;
-declare const resolveBubbleSettings: (overrides?: Partial<BubbleSettings>) => BubbleSettings;
+/**
+ * Celo mainnet (canary, 2026-12-07): G$ and USD₮ wrapped by the ConfidentialERC20WrapperFactory at
+ * 0x282340315eEbd60EeB49afa09b46b4CD81989E44. `proxy.bubble.sodalabs.xyz` is the Bubble proxy that serves chain 42220.
+ */
+declare const CELO_BUBBLE: BubbleSettings;
+/** Built-in networks by chain id. A host picks one with `chainId` and overrides only what differs (proxy path, RPC). */
+declare const BUBBLE_PRESETS: Readonly<Record<number, BubbleSettings>>;
+/** What a host passes for one network: a chain id (default Arbitrum Sepolia) plus any overrides. */
+type BubbleNetworkInput = Partial<BubbleSettings>;
+/**
+ * Fills in one network from its preset. A chain without a preset needs every field. Test minting is dropped on
+ * networks that are not testnets, whatever the input says.
+ */
+declare const resolveBubbleSettings: (input?: BubbleNetworkInput) => BubbleSettings;
+/** One network or several (the widget then offers a network switch); duplicates by chain id keep the first. */
+declare const resolveBubbleNetworks: (input?: BubbleNetworkInput | BubbleNetworkInput[]) => BubbleSettings[];
 
 declare class BubbleProxyError extends Error {
     readonly status: number;
@@ -74,7 +95,7 @@ declare const createLocalUserKeyStore: (environment: string) => UserKeyStore;
 
 type StepReporter = (step: string) => void;
 interface TokenBalances {
-    /** Native gas balance (ETH), in wei. */
+    /** Native gas balance (`settings.nativeSymbol`), in its smallest unit (18 decimals). */
     native: bigint;
     /** Public ERC-20 balance, in underlying units. */
     publicBalance: bigint;
@@ -168,8 +189,12 @@ interface PrivateTransfersWidgetProps {
     config?: GoodWidgetConfig;
     themeOverrides?: GoodWidgetThemeOverrides;
     defaultTheme?: 'light' | 'dark';
-    /** Chain, Bubble proxy and token settings; defaults to Arbitrum Sepolia with cTUSDC. */
-    bubble?: Partial<BubbleSettings>;
+    /**
+     * Bubble network settings: one network, or a list (the widget then offers a network switch). Each entry picks a
+     * built-in preset by `chainId` (Arbitrum Sepolia when omitted, or Celo `42220`) and overrides what differs, such as
+     * `proxyUrl` and `readRpcUrl`.
+     */
+    bubble?: BubbleNetworkInput | BubbleNetworkInput[];
 }
 /** Shield, send privately and unshield ERC-7984 tokens through Soda Labs' Bubble MPC network. */
 declare function PrivateTransfersWidget({ provider, config, themeOverrides, defaultTheme, bubble, }: PrivateTransfersWidgetProps): react_jsx_runtime.JSX.Element;
@@ -180,9 +205,25 @@ interface ActionOutcome {
     message: string;
     txUrl?: string;
 }
-declare function usePrivateTransfers(settings: BubbleSettings): {
+/**
+ * State of the widget for one or more Bubble networks. The user picks a token; its network becomes the wallet's chain.
+ * The selected network follows the wallet's chain when the wallet is on one of them; otherwise it is the network of the
+ * picked token, or the first.
+ */
+declare function usePrivateTransfers(networks: BubbleSettings[]): {
+    networks: BubbleSettings[];
     settings: BubbleSettings;
     token: ConfidentialTokenPair;
+    assets: {
+        key: string;
+        chainId: number;
+        chainName: string;
+        tokenIndex: number;
+        token: ConfidentialTokenPair;
+    }[];
+    selectedAssetKey: string;
+    selectAsset: (key: string) => void;
+    canMint: boolean;
     address: string | null;
     isConnected: boolean;
     onRightChain: boolean;
@@ -204,4 +245,4 @@ declare function usePrivateTransfers(settings: BubbleSettings): {
 };
 type PrivateTransfersState = ReturnType<typeof usePrivateTransfers>;
 
-export { ARBITRUM_SEPOLIA_BUBBLE, type BubbleProxyClient, BubbleProxyError, type BubbleSettings, type ConfidentialTokenPair, type PrivateAction, type PrivateTransfersState, PrivateTransfersWidget, type PrivateTransfersWidgetProps, SodaClient, type SodaClientOptions, type StepReporter, type TokenBalances, type UnshieldResult, type UserKeyStore, buildConfidentialAmountInput, createBubbleProxyClient, createLocalUserKeyStore, decryptOutput, encryptUint256, resolveBubbleSettings, usePrivateTransfers };
+export { ARBITRUM_SEPOLIA_BUBBLE, BUBBLE_PRESETS, type BubbleNetworkInput, type BubbleProxyClient, BubbleProxyError, type BubbleSettings, CELO_BUBBLE, type ConfidentialTokenPair, type PrivateAction, type PrivateTransfersState, PrivateTransfersWidget, type PrivateTransfersWidgetProps, SodaClient, type SodaClientOptions, type StepReporter, type TokenBalances, type UnshieldResult, type UserKeyStore, buildConfidentialAmountInput, createBubbleProxyClient, createLocalUserKeyStore, decryptOutput, encryptUint256, resolveBubbleNetworks, resolveBubbleSettings, usePrivateTransfers };

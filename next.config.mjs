@@ -76,6 +76,12 @@ const nextConfig = {
   // through this same-origin path.
   rewrites: async () => [
     {
+      source: "/bubble-celo/:path*",
+      destination: `${
+        process.env.BUBBLE_CELO_PROXY_URL ?? "https://proxy.bubble.sodalabs.xyz"
+      }/:path*`,
+    },
+    {
       source: "/bubble/:path*",
       destination: `${
         process.env.BUBBLE_PROXY_URL ?? "https://proxy.testnet.bubble.sodalabs.xyz"
