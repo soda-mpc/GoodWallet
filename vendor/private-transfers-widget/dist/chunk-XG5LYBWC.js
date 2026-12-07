@@ -567,33 +567,36 @@ var SodaClient = class {
       (log) => log.address.toLowerCase() === token.confidential.toLowerCase()
     );
     if (!requested) return { hash, status: "timeout", paidAmount: null };
-    onStep?.("Waiting for Bubble to settle the unshield (up to 3 minutes)");
+    onStep?.(`Bubble is releasing your ${token.underlyingSymbol}. This usually takes a few seconds.`);
     return { hash, ...await this.#waitForUnwrap(token, requested.args.unwrapRequestId, receipt.blockNumber) };
   }
   async #waitForUnwrap(token, unwrapRequestId, fromBlock) {
     const deadline = Date.now() + UNWRAP_SETTLEMENT_TIMEOUT_MS;
     while (Date.now() < deadline) {
-      const [finalized, parked] = await Promise.all([
-        this.publicClient.getContractEvents({
-          address: token.confidential,
-          abi: CONFIDENTIAL_TOKEN_ABI,
-          eventName: "UnwrapFinalized",
-          args: { unwrapRequestId },
-          fromBlock
-        }),
-        this.publicClient.getContractEvents({
-          address: token.confidential,
-          abi: CONFIDENTIAL_TOKEN_ABI,
-          eventName: "UnwrapParked",
-          args: { unwrapRequestId },
-          fromBlock
-        })
-      ]);
-      if (finalized[0]) {
-        const paid = finalized[0].args.cleartextAmount ?? 0n;
-        return { status: paid > 0n ? "success" : "failed", paidAmount: paid };
+      try {
+        const [finalized, parked] = await Promise.all([
+          this.publicClient.getContractEvents({
+            address: token.confidential,
+            abi: CONFIDENTIAL_TOKEN_ABI,
+            eventName: "UnwrapFinalized",
+            args: { unwrapRequestId },
+            fromBlock
+          }),
+          this.publicClient.getContractEvents({
+            address: token.confidential,
+            abi: CONFIDENTIAL_TOKEN_ABI,
+            eventName: "UnwrapParked",
+            args: { unwrapRequestId },
+            fromBlock
+          })
+        ]);
+        if (finalized[0]) {
+          const paid = finalized[0].args.cleartextAmount ?? 0n;
+          return { status: paid > 0n ? "success" : "failed", paidAmount: paid };
+        }
+        if (parked[0]) return { status: "parked", paidAmount: parked[0].args.amount ?? null };
+      } catch {
       }
-      if (parked[0]) return { status: "parked", paidAmount: parked[0].args.amount ?? null };
       await sleep2(UNWRAP_POLL_INTERVAL_MS);
     }
     return { status: "timeout", paidAmount: null };
@@ -746,7 +749,7 @@ function usePrivateTransfers(networks) {
         default:
           return {
             kind: "warning",
-            message: "The unshield request is confirmed, but Bubble has not settled it yet. Refresh in a few minutes.",
+            message: `Your unshield is on chain, but Bubble has not released the ${token.underlyingSymbol} yet. Refresh in a few minutes.`,
             txUrl
           };
       }
@@ -915,7 +918,7 @@ function ActionForm({ state }) {
   const help = {
     shield: `Move public ${token.underlyingSymbol} into your private balance. The shielded amount is visible on chain.`,
     send: `Send ${token.confidentialSymbol} to any address. The amount is encrypted; sender and recipient are visible.`,
-    unshield: `Move private ${token.confidentialSymbol} back to public ${token.underlyingSymbol}. Bubble settles it within a few minutes.`
+    unshield: `Move private ${token.confidentialSymbol} back to public ${token.underlyingSymbol}. Bubble releases it once the amount is checked, usually within seconds.`
   };
   const submitLabel = {
     shield: "Shield",
@@ -1069,4 +1072,4 @@ export {
   usePrivateTransfers,
   PrivateTransfersWidget
 };
-//# sourceMappingURL=chunk-QJWSUDYN.js.map
+//# sourceMappingURL=chunk-XG5LYBWC.js.map

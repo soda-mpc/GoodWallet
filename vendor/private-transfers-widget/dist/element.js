@@ -1,6 +1,6 @@
 import {
   PrivateTransfersWidget
-} from "./chunk-QJWSUDYN.js";
+} from "./chunk-XG5LYBWC.js";
 import "./chunk-WZ3OG7CV.js";
 
 // src/element.ts

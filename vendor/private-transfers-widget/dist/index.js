@@ -13,7 +13,7 @@ import {
   resolveBubbleNetworks,
   resolveBubbleSettings,
   usePrivateTransfers
-} from "./chunk-QJWSUDYN.js";
+} from "./chunk-XG5LYBWC.js";
 import "./chunk-WZ3OG7CV.js";
 export {
   ARBITRUM_SEPOLIA_BUBBLE,
