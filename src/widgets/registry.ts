@@ -329,7 +329,7 @@ const PRIVATE_TRANSFERS_NETWORKS = [
 
 /**
  * Soda Labs private transfers: shield, send and unshield ERC-7984 confidential tokens through the Bubble MPC
- * network (cG$ and cUSD₮ on Celo, test tokens on Arbitrum Sepolia). The user picks a token and its network becomes
+ * network (G$, USD₮, USDC, WETH and WBTC on Celo, test tokens on Arbitrum Sepolia). The user picks a token and its network becomes
  * the widget provider's chain, as in the wallet; there is no separate network switch.
  */
 const privateTransfersWidget = defineWidget({

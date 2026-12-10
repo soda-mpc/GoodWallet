@@ -1,6 +1,6 @@
 import {
   version
-} from "./chunk-WZ3OG7CV.js";
+} from "./chunk-DLJGUPMD.js";
 
 // src/register.ts
 var DEFAULT_TAG_NAME = "gw-private-transfers";

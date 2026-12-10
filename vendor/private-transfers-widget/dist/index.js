@@ -1,9 +1,13 @@
 import {
+  PrivateTransfersWidget,
+  usePrivateTransfers
+} from "./chunk-GEAHYOOZ.js";
+import "./chunk-DLJGUPMD.js";
+import {
   ARBITRUM_SEPOLIA_BUBBLE,
   BUBBLE_PRESETS,
   BubbleProxyError,
   CELO_BUBBLE,
-  PrivateTransfersWidget,
   SodaClient,
   buildConfidentialAmountInput,
   createBubbleProxyClient,
@@ -11,10 +15,8 @@ import {
   decryptOutput,
   encryptUint256,
   resolveBubbleNetworks,
-  resolveBubbleSettings,
-  usePrivateTransfers
-} from "./chunk-XG5LYBWC.js";
-import "./chunk-WZ3OG7CV.js";
+  resolveBubbleSettings
+} from "./chunk-FVXUUMVR.js";
 export {
   ARBITRUM_SEPOLIA_BUBBLE,
   BUBBLE_PRESETS,

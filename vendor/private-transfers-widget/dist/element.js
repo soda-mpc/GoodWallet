@@ -1,7 +1,8 @@
 import {
   PrivateTransfersWidget
-} from "./chunk-XG5LYBWC.js";
-import "./chunk-WZ3OG7CV.js";
+} from "./chunk-GEAHYOOZ.js";
+import "./chunk-DLJGUPMD.js";
+import "./chunk-FVXUUMVR.js";
 
 // src/element.ts
 import { createMiniAppElement } from "@goodwidget/embed";

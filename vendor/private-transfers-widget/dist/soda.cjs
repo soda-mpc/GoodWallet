@@ -1,11 +1,44 @@
-import {
-  version
-} from "./chunk-WZ3OG7CV.js";
+"use strict";
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/soda/index.ts
+var soda_exports = {};
+__export(soda_exports, {
+  ARBITRUM_SEPOLIA_BUBBLE: () => ARBITRUM_SEPOLIA_BUBBLE,
+  BUBBLE_PRESETS: () => BUBBLE_PRESETS,
+  BubbleProxyError: () => BubbleProxyError,
+  CELO_BUBBLE: () => CELO_BUBBLE,
+  SodaClient: () => SodaClient,
+  buildConfidentialAmountInput: () => buildConfidentialAmountInput,
+  createBubbleProxyClient: () => createBubbleProxyClient,
+  createLocalUserKeyStore: () => createLocalUserKeyStore,
+  decryptOutput: () => decryptOutput,
+  encryptUint256: () => encryptUint256,
+  resolveBubbleNetworks: () => resolveBubbleNetworks,
+  resolveBubbleSettings: () => resolveBubbleSettings
+});
+module.exports = __toCommonJS(soda_exports);
 
 // src/soda/config.ts
-import { arbitrumSepolia, celo } from "viem/chains";
+var import_chains = require("viem/chains");
 var ARBITRUM_SEPOLIA_BUBBLE = {
-  chainId: arbitrumSepolia.id,
+  chainId: import_chains.arbitrumSepolia.id,
   chainName: "Arbitrum Sepolia",
   testnet: true,
   nativeSymbol: "ETH",
@@ -27,7 +60,7 @@ var ARBITRUM_SEPOLIA_BUBBLE = {
   ]
 };
 var CELO_BUBBLE = {
-  chainId: celo.id,
+  chainId: import_chains.celo.id,
   chainName: "Celo",
   testnet: false,
   nativeSymbol: "CELO",
@@ -38,7 +71,7 @@ var CELO_BUBBLE = {
   keyEnvironment: "proxy.bubble.sodalabs.xyz",
   tokens: [
     {
-      confidential: "0x82b9CEb1962A9D2E5c3ae0b5c77Daa3cd20227d9",
+      confidential: "0x9b58A8555F347E1815ad1Baebf7F7b45a27d9bc6",
       confidentialSymbol: "cG$",
       confidentialDecimals: 18,
       underlying: "0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A",
@@ -46,12 +79,36 @@ var CELO_BUBBLE = {
       underlyingDecimals: 18
     },
     {
-      confidential: "0xB48A192f6EEde2E29FEd975f34C1DeBA94Fe9Ea6",
+      confidential: "0x58B42c6eC5F51f36c2AA30551bB46f74Be347aCc",
       confidentialSymbol: "cUSDT",
       confidentialDecimals: 6,
       underlying: "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
       underlyingSymbol: "USD\u20AE",
       underlyingDecimals: 6
+    },
+    {
+      confidential: "0xFB14fa884aCfD53add158DE976c75cACD4e416aC",
+      confidentialSymbol: "cUSDC",
+      confidentialDecimals: 6,
+      underlying: "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+      underlyingSymbol: "USDC",
+      underlyingDecimals: 6
+    },
+    {
+      confidential: "0xda7defC9c197FbB5F0AFa8f02D6d0d43C4D50879",
+      confidentialSymbol: "cWETH",
+      confidentialDecimals: 18,
+      underlying: "0xD221812de1BD094f35587EE8E174B07B6167D9Af",
+      underlyingSymbol: "WETH",
+      underlyingDecimals: 18
+    },
+    {
+      confidential: "0x0038DB9c57F73FBFD0b7d92C7F3C448561A5a37d",
+      confidentialSymbol: "cWBTC",
+      confidentialDecimals: 8,
+      underlying: "0x8aC2901Dd8A1F17a1A4768A6bA4C3751e3995B2D",
+      underlyingSymbol: "WBTC",
+      underlyingDecimals: 8
     }
   ]
 };
@@ -90,7 +147,7 @@ var resolveBubbleNetworks = (input) => {
 };
 
 // src/soda/crypto.ts
-import { encodeAbiParameters, keccak256 } from "viem";
+var import_viem = require("viem");
 var BLOCK_SIZE = 16;
 var RSA_CIPHERTEXT_SIZE = 256;
 var subtle = () => {
@@ -192,8 +249,8 @@ var buildConfidentialAmountInput = async ({
   aesKey
 }) => {
   const ciphertext = await encryptUint256(value, aesKey);
-  const data = encodeAbiParameters(IT_UINT256_PARAMETERS, [{ userAddress: owner, ciphertext }]);
-  return { amount: keccak256(data), data };
+  const data = (0, import_viem.encodeAbiParameters)(IT_UINT256_PARAMETERS, [{ userAddress: owner, ciphertext }]);
+  return { amount: (0, import_viem.keccak256)(data), data };
 };
 var generateOnboardingKeyPair = async () => {
   const keyPair = await subtle().generateKey(
@@ -316,24 +373,11 @@ var createLocalUserKeyStore = (environment) => {
 };
 
 // src/soda/client.ts
-import {
-  bytesToHex,
-  concatBytes,
-  createPublicClient,
-  createWalletClient,
-  custom,
-  defineChain,
-  encodeFunctionData,
-  getAddress,
-  hexToBytes,
-  http,
-  isAddress,
-  parseEventLogs
-} from "viem";
+var import_viem3 = require("viem");
 
 // src/soda/abi.ts
-import { parseAbi } from "viem";
-var CONFIDENTIAL_TOKEN_ABI = parseAbi([
+var import_viem2 = require("viem");
+var CONFIDENTIAL_TOKEN_ABI = (0, import_viem2.parseAbi)([
   "function confidentialBalanceOf(address account) view returns (bytes32)",
   "function wrap(address to, uint256 amount) returns (bytes32)",
   "function confidentialTransfer(address to, bytes32 amount, bytes data) returns (bytes32)",
@@ -346,7 +390,7 @@ var CONFIDENTIAL_TOKEN_ABI = parseAbi([
   "event UnwrapFinalized(address indexed receiver, bytes32 indexed unwrapRequestId, bytes32 encryptedAmount, uint256 cleartextAmount)",
   "event UnwrapParked(address indexed receiver, bytes32 indexed unwrapRequestId, address indexed holder, uint256 amount)"
 ]);
-var ERC20_ABI = parseAbi([
+var ERC20_ABI = (0, import_viem2.parseAbi)([
   "function balanceOf(address account) view returns (uint256)",
   "function allowance(address owner, address spender) view returns (uint256)",
   "function approve(address spender, uint256 amount) returns (bool)",
@@ -373,17 +417,17 @@ var SodaClient = class {
   #proxy;
   #keyStore;
   constructor({ provider, account, settings, proxy, keyStore }) {
-    const chain = defineChain({
+    const chain = (0, import_viem3.defineChain)({
       id: settings.chainId,
       name: settings.chainName,
       nativeCurrency: { name: settings.nativeSymbol, symbol: settings.nativeSymbol, decimals: 18 },
       rpcUrls: { default: { http: [settings.readRpcUrl] } },
       blockExplorers: { default: { name: "Explorer", url: settings.explorerUrl } }
     });
-    this.account = getAddress(account);
+    this.account = (0, import_viem3.getAddress)(account);
     this.settings = settings;
-    this.publicClient = createPublicClient({ chain, transport: http(settings.readRpcUrl) });
-    this.walletClient = createWalletClient({ account: this.account, chain, transport: custom(provider) });
+    this.publicClient = (0, import_viem3.createPublicClient)({ chain, transport: (0, import_viem3.http)(settings.readRpcUrl) });
+    this.walletClient = (0, import_viem3.createWalletClient)({ account: this.account, chain, transport: (0, import_viem3.custom)(provider) });
     this.#proxy = proxy;
     this.#keyStore = keyStore;
   }
@@ -401,18 +445,18 @@ var SodaClient = class {
   async onboard(onStep) {
     onStep?.("Preparing a one-time key");
     const { publicKeySpki, privateKey } = await generateOnboardingKeyPair();
-    const message = concatBytes([publicKeySpki, hexToBytes(this.account)]);
+    const message = (0, import_viem3.concatBytes)([publicKeySpki, (0, import_viem3.hexToBytes)(this.account)]);
     onStep?.("Waiting for your signature");
     const signature = await this.walletClient.signMessage({ account: this.account, message: { raw: message } });
     onStep?.("Requesting your private key from Bubble");
     const shares = await this.#proxy.onboard({
       rsaPublicKeySpki: publicKeySpki,
-      signature: hexToBytes(signature),
+      signature: (0, import_viem3.hexToBytes)(signature),
       chainId: this.settings.chainId,
       address: this.account
     });
     const aesKey = await reconstructUserKey(privateKey, shares);
-    this.#keyStore.set(this.account, this.settings.chainId, bytesToHex(aesKey).slice(2));
+    this.#keyStore.set(this.account, this.settings.chainId, (0, import_viem3.bytesToHex)(aesKey).slice(2));
   }
   forgetKey() {
     this.#keyStore.remove(this.account, this.settings.chainId);
@@ -474,7 +518,7 @@ var SodaClient = class {
     onStep?.("Confirm the mint in your wallet");
     const hash = await this.#send(
       token.underlying,
-      encodeFunctionData({ abi: ERC20_ABI, functionName: "mint", args: [this.account, amount] }),
+      (0, import_viem3.encodeFunctionData)({ abi: ERC20_ABI, functionName: "mint", args: [this.account, amount] }),
       FALLBACK_GAS.mint
     );
     onStep?.("Waiting for the mint to confirm");
@@ -494,7 +538,7 @@ var SodaClient = class {
       onStep?.(`Approve ${token.underlyingSymbol} in your wallet`);
       const approveHash = await this.#send(
         token.underlying,
-        encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [token.confidential, amount] }),
+        (0, import_viem3.encodeFunctionData)({ abi: ERC20_ABI, functionName: "approve", args: [token.confidential, amount] }),
         FALLBACK_GAS.approve
       );
       onStep?.("Waiting for the approval to confirm");
@@ -503,7 +547,7 @@ var SodaClient = class {
     onStep?.("Confirm the shield in your wallet");
     const hash = await this.#send(
       token.confidential,
-      encodeFunctionData({ abi: CONFIDENTIAL_TOKEN_ABI, functionName: "wrap", args: [this.account, amount] }),
+      (0, import_viem3.encodeFunctionData)({ abi: CONFIDENTIAL_TOKEN_ABI, functionName: "wrap", args: [this.account, amount] }),
       FALLBACK_GAS.wrap
     );
     onStep?.("Waiting for the shield to confirm");
@@ -515,16 +559,16 @@ var SodaClient = class {
    * it moves zero. The sender may decrypt the moved amount, which tells the two apart.
    */
   async sendPrivately(token, recipient, amount, onStep) {
-    if (!isAddress(recipient)) throw new Error("Enter a valid recipient address.");
+    if (!(0, import_viem3.isAddress)(recipient)) throw new Error("Enter a valid recipient address.");
     if (amount <= 0n) throw new Error("Enter an amount above zero.");
-    const to = getAddress(recipient);
+    const to = (0, import_viem3.getAddress)(recipient);
     const aesKey = this.#requireKey();
     onStep?.("Encrypting the amount");
     const input = await buildConfidentialAmountInput({ value: amount, owner: this.account, aesKey });
     onStep?.("Confirm the private transfer in your wallet");
     const hash = await this.#send(
       token.confidential,
-      encodeFunctionData({
+      (0, import_viem3.encodeFunctionData)({
         abi: CONFIDENTIAL_TOKEN_ABI,
         functionName: "confidentialTransfer",
         args: [to, input.amount, input.data]
@@ -533,7 +577,7 @@ var SodaClient = class {
     );
     onStep?.("Waiting for the transfer to confirm");
     const receipt = await this.#confirm(hash);
-    const moved = parseEventLogs({ abi: CONFIDENTIAL_TOKEN_ABI, eventName: "ConfidentialTransfer", logs: receipt.logs }).find(
+    const moved = (0, import_viem3.parseEventLogs)({ abi: CONFIDENTIAL_TOKEN_ABI, eventName: "ConfidentialTransfer", logs: receipt.logs }).find(
       (log) => log.address.toLowerCase() === token.confidential.toLowerCase() && log.args.from.toLowerCase() === this.account.toLowerCase() && log.args.to.toLowerCase() === to.toLowerCase()
     );
     if (!moved) throw new Error("The transfer confirmed, but its event was not found.");
@@ -554,7 +598,7 @@ var SodaClient = class {
     onStep?.("Confirm the unshield in your wallet");
     const hash = await this.#send(
       token.confidential,
-      encodeFunctionData({
+      (0, import_viem3.encodeFunctionData)({
         abi: CONFIDENTIAL_TOKEN_ABI,
         functionName: "unwrap",
         args: [this.account, this.account, input.amount, input.data]
@@ -563,7 +607,7 @@ var SodaClient = class {
     );
     onStep?.("Waiting for the unshield request to confirm");
     const receipt = await this.#confirm(hash);
-    const requested = parseEventLogs({ abi: CONFIDENTIAL_TOKEN_ABI, eventName: "UnwrapRequested", logs: receipt.logs }).find(
+    const requested = (0, import_viem3.parseEventLogs)({ abi: CONFIDENTIAL_TOKEN_ABI, eventName: "UnwrapRequested", logs: receipt.logs }).find(
       (log) => log.address.toLowerCase() === token.confidential.toLowerCase()
     );
     if (!requested) return { hash, status: "timeout", paidAmount: null };
@@ -605,471 +649,19 @@ var SodaClient = class {
     return `${this.settings.explorerUrl.replace(/\/+$/, "")}/tx/${hash}`;
   }
 };
-
-// src/usePrivateTransfers.ts
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useWallet } from "@goodwidget/core";
-import { formatUnits, parseUnits } from "viem";
-var TEST_MINT_AMOUNT = "100";
-var formatAmount = (value, decimals, maxFraction = 4) => {
-  if (value === null || value === void 0) return "\u2014";
-  const [whole, fraction = ""] = formatUnits(value, decimals).split(".");
-  const trimmed = fraction.slice(0, maxFraction).replace(/0+$/, "");
-  return trimmed ? `${whole}.${trimmed}` : whole;
-};
-var errorMessage = (error, settings) => {
-  const message = error instanceof Error ? error.message : String(error);
-  if (/user rejected|denied|rejected the request|did not approve/i.test(message)) return "You rejected the request in your wallet.";
-  if (/insufficient funds/i.test(message)) return `Not enough ${settings.nativeSymbol} on ${settings.chainName} to pay for gas.`;
-  return message.split("\n")[0] ?? message;
-};
-function usePrivateTransfers(networks) {
-  const { address, chainId, isConnected, provider, connect, switchChain } = useWallet();
-  const [pickedChainId, setPickedChainId] = useState(null);
-  const walletNetwork = networks.find((network) => network.chainId === chainId);
-  const settings = walletNetwork ?? networks.find((network) => network.chainId === pickedChainId) ?? networks[0];
-  const [tokenIndexByChain, setTokenIndexByChain] = useState({});
-  const tokenIndex = Math.min(tokenIndexByChain[settings.chainId] ?? 0, settings.tokens.length - 1);
-  const token = settings.tokens[tokenIndex];
-  const onRightChain = chainId === settings.chainId;
-  const client = useMemo(() => {
-    if (!provider || !address) return null;
-    return new SodaClient({
-      provider,
-      account: address,
-      settings,
-      proxy: createBubbleProxyClient(settings.proxyUrl),
-      keyStore: createLocalUserKeyStore(settings.keyEnvironment)
-    });
-  }, [provider, address, settings]);
-  const [onboarded, setOnboarded] = useState(false);
-  const [balances, setBalances] = useState(null);
-  const [balancesError, setBalancesError] = useState(null);
-  const [loadingBalances, setLoadingBalances] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState(null);
-  const [outcome, setOutcome] = useState(null);
-  const [error, setError] = useState(null);
-  const refreshId = useRef(0);
-  const refresh = useCallback(async () => {
-    if (!client) return;
-    const id = ++refreshId.current;
-    setLoadingBalances(true);
-    setBalancesError(null);
-    try {
-      const next = await client.readBalances(token);
-      if (id === refreshId.current) setBalances(next);
-    } catch (reason) {
-      if (id === refreshId.current) setBalancesError(errorMessage(reason, settings));
-    } finally {
-      if (id === refreshId.current) setLoadingBalances(false);
-    }
-  }, [client, token, settings]);
-  useEffect(() => {
-    setOnboarded(client?.isOnboarded() ?? false);
-    setBalances(null);
-    setOutcome(null);
-    setError(null);
-    void refresh();
-  }, [client, refresh]);
-  const run = useCallback(
-    async (task) => {
-      if (!client || busy) return;
-      setBusy(true);
-      setError(null);
-      setOutcome(null);
-      try {
-        setOutcome(await task(client));
-        void refresh();
-      } catch (reason) {
-        setError(errorMessage(reason, settings));
-      } finally {
-        setStep(null);
-        setBusy(false);
-      }
-    },
-    [client, busy, refresh, settings]
-  );
-  const onboard = useCallback(
-    () => run(async (soda) => {
-      await soda.onboard(setStep);
-      setOnboarded(true);
-      return { kind: "success", message: "Your private balance is ready." };
-    }),
-    [run]
-  );
-  const canMint = settings.testnet && Boolean(token.mintable);
-  const mint = useCallback(
-    () => run(async (soda) => {
-      if (!canMint) throw new Error(`${token.underlyingSymbol} is a real token and cannot be minted.`);
-      const hash = await soda.mintTestTokens(token, parseUnits(TEST_MINT_AMOUNT, token.underlyingDecimals), setStep);
-      return {
-        kind: "success",
-        message: `Minted ${TEST_MINT_AMOUNT} ${token.underlyingSymbol}.`,
-        txUrl: soda.explorerTxUrl(hash)
-      };
-    }),
-    [run, token, canMint]
-  );
-  const submit = useCallback(
-    (action, amountText, recipient) => run(async (soda) => {
-      const trimmed = amountText.trim();
-      if (!/^\d*\.?\d+$/.test(trimmed)) throw new Error("Enter an amount, for example 10 or 2.5.");
-      if (action === "shield") {
-        const amount2 = parseUnits(trimmed, token.underlyingDecimals);
-        const hash = await soda.shield(token, amount2, setStep);
-        return {
-          kind: "success",
-          message: `Shielded ${trimmed} ${token.underlyingSymbol} into your private balance.`,
-          txUrl: soda.explorerTxUrl(hash)
-        };
-      }
-      const amount = parseUnits(trimmed, token.confidentialDecimals);
-      if (action === "send") {
-        const { hash, sentAmount } = await soda.sendPrivately(token, recipient.trim(), amount, setStep);
-        return {
-          kind: "success",
-          message: `Sent ${formatAmount(sentAmount, token.confidentialDecimals)} ${token.confidentialSymbol} privately. The amount is hidden on chain.`,
-          txUrl: soda.explorerTxUrl(hash)
-        };
-      }
-      const result = await soda.unshield(token, amount, setStep);
-      const txUrl = soda.explorerTxUrl(result.hash);
-      switch (result.status) {
-        case "success":
-          return {
-            kind: "success",
-            message: `Unshielded ${formatAmount(result.paidAmount, token.underlyingDecimals)} ${token.underlyingSymbol} to your public balance.`,
-            txUrl
-          };
-        case "failed":
-          return { kind: "warning", message: "Nothing was unshielded: your private balance does not cover this amount.", txUrl };
-        case "parked":
-          return { kind: "warning", message: "The unshield is settled but waiting to be claimed.", txUrl };
-        default:
-          return {
-            kind: "warning",
-            message: `Your unshield is on chain, but Bubble has not released the ${token.underlyingSymbol} yet. Refresh in a few minutes.`,
-            txUrl
-          };
-      }
-    }),
-    [run, token]
-  );
-  const assets = useMemo(
-    () => networks.flatMap(
-      (network) => network.tokens.map((pair, index) => ({
-        key: `${network.chainId}:${index}`,
-        chainId: network.chainId,
-        chainName: network.chainName,
-        tokenIndex: index,
-        token: pair
-      }))
-    ),
-    [networks]
-  );
-  const selectedAssetKey = `${settings.chainId}:${tokenIndex}`;
-  const selectAsset = useCallback(
-    (key) => {
-      const asset = assets.find((candidate) => candidate.key === key);
-      if (busy || !asset) return;
-      setPickedChainId(asset.chainId);
-      setTokenIndexByChain((current) => ({ ...current, [asset.chainId]: asset.tokenIndex }));
-      setOutcome(null);
-      setError(null);
-      if (isConnected && chainId !== asset.chainId) {
-        const next = networks.find((network) => network.chainId === asset.chainId);
-        switchChain(asset.chainId).catch((reason) => setError(errorMessage(reason, next)));
-      }
-    },
-    [assets, busy, networks, isConnected, chainId, switchChain]
-  );
-  return {
-    networks,
-    settings,
-    token,
-    assets,
-    selectedAssetKey,
-    selectAsset,
-    canMint,
-    address,
-    isConnected,
-    onRightChain,
-    connect,
-    switchToChain: () => switchChain(settings.chainId),
-    onboarded,
-    balances,
-    balancesError,
-    loadingBalances,
-    refresh,
-    busy,
-    step,
-    outcome,
-    error,
-    onboard,
-    mint,
-    submit,
-    dismiss: () => {
-      setOutcome(null);
-      setError(null);
-    }
-  };
-}
-
-// src/PrivateTransfersWidget.tsx
-import { useMemo as useMemo2 } from "react";
-import { GoodWidgetProvider } from "@goodwidget/core";
-import { WidgetVersion, YStack as YStack2 } from "@goodwidget/ui";
-
-// src/PrivateTransfersView.tsx
-import { useState as useState2 } from "react";
-import {
-  Alert,
-  Anchor,
-  Badge,
-  BadgeText,
-  Button,
-  ButtonText,
-  Card,
-  Heading,
-  Input,
-  Separator,
-  Spinner,
-  Text,
-  WidgetTabs,
-  XStack,
-  YStack
-} from "@goodwidget/ui";
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
-var ACTION_TABS = [
-  { id: "shield", label: "Shield" },
-  { id: "send", label: "Send privately" },
-  { id: "unshield", label: "Unshield" }
-];
-var shortAddress = (address) => `${address.slice(0, 6)}\u2026${address.slice(-4)}`;
-function BalanceRow({ label, value, symbol }) {
-  return /* @__PURE__ */ jsxs(XStack, { justifyContent: "space-between", alignItems: "center", children: [
-    /* @__PURE__ */ jsx(Text, { secondary: true, children: label }),
-    /* @__PURE__ */ jsxs(Text, { children: [
-      value,
-      " ",
-      symbol
-    ] })
-  ] });
-}
-function ChoiceRow({
-  label,
-  options,
-  selected,
-  disabled,
-  onSelect
-}) {
-  if (options.length < 2) return null;
-  return /* @__PURE__ */ jsx(XStack, { gap: "$2", alignItems: "center", flexWrap: "wrap", "aria-label": label, children: options.map((option) => /* @__PURE__ */ jsx(
-    Button,
-    {
-      size: "sm",
-      variant: option.key === selected ? void 0 : "outline",
-      disabled,
-      "aria-pressed": option.key === selected,
-      onPress: () => onSelect(option.key),
-      children: /* @__PURE__ */ jsx(ButtonText, { children: option.text })
-    },
-    option.key
-  )) });
-}
-function BalancesCard({ state }) {
-  const { settings, token, balances, onboarded, loadingBalances, balancesError, busy, canMint } = state;
-  return /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
-    /* @__PURE__ */ jsxs(YStack, { gap: "$1", children: [
-      /* @__PURE__ */ jsx(Text, { variant: "caption", children: "Private balance" }),
-      /* @__PURE__ */ jsxs(Heading, { level: 3, children: [
-        onboarded ? formatAmount(balances?.privateBalance, token.confidentialDecimals) : "Hidden",
-        " ",
-        token.confidentialSymbol
-      ] }),
-      /* @__PURE__ */ jsx(Text, { secondary: true, children: "Only you can see this amount. On chain it is an encrypted handle." })
-    ] }),
-    /* @__PURE__ */ jsx(Separator, {}),
-    /* @__PURE__ */ jsx(
-      BalanceRow,
-      {
-        label: "Public balance",
-        value: formatAmount(balances?.publicBalance, token.underlyingDecimals),
-        symbol: token.underlyingSymbol
-      }
-    ),
-    /* @__PURE__ */ jsx(BalanceRow, { label: "Gas", value: formatAmount(balances?.native, 18, 5), symbol: settings.nativeSymbol }),
-    balancesError && /* @__PURE__ */ jsx(Alert, { type: "error", message: balancesError }),
-    /* @__PURE__ */ jsxs(XStack, { gap: "$2", flexWrap: "wrap", children: [
-      /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: loadingBalances || busy, onPress: () => void state.refresh(), children: /* @__PURE__ */ jsx(ButtonText, { children: loadingBalances ? "Refreshing\u2026" : "Refresh" }) }),
-      canMint && /* @__PURE__ */ jsx(Button, { variant: "outline", size: "sm", disabled: busy, onPress: () => void state.mint(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
-        "Mint 100 test ",
-        token.underlyingSymbol
-      ] }) })
-    ] })
-  ] });
-}
-function ActionForm({ state }) {
-  const { token, busy } = state;
-  const [action, setAction] = useState2("shield");
-  const [amount, setAmount] = useState2("");
-  const [recipient, setRecipient] = useState2("");
-  const help = {
-    shield: `Move public ${token.underlyingSymbol} into your private balance. The shielded amount is visible on chain.`,
-    send: `Send ${token.confidentialSymbol} to any address. The amount is encrypted; sender and recipient are visible.`,
-    unshield: `Move private ${token.confidentialSymbol} back to public ${token.underlyingSymbol}. Bubble releases it once the amount is checked, usually within seconds.`
-  };
-  const submitLabel = {
-    shield: "Shield",
-    send: "Send privately",
-    unshield: "Unshield"
-  };
-  return /* @__PURE__ */ jsxs(Card, { padding: "$3", gap: "$3", children: [
-    /* @__PURE__ */ jsx(
-      WidgetTabs,
-      {
-        withConnectionStatus: false,
-        tabs: ACTION_TABS,
-        activeTab: action,
-        onTabChange: (id) => setAction(id),
-        isTabDisabled: () => busy
-      }
-    ),
-    /* @__PURE__ */ jsxs(YStack, { gap: "$3", paddingHorizontal: "$2", children: [
-      /* @__PURE__ */ jsx(Text, { secondary: true, children: help[action] }),
-      action === "send" && /* @__PURE__ */ jsx(
-        Input,
-        {
-          id: "private-transfers-recipient",
-          label: "Recipient address",
-          placeholder: "0x\u2026",
-          value: recipient,
-          onChangeText: setRecipient,
-          autoCapitalize: "none"
-        }
-      ),
-      /* @__PURE__ */ jsx(
-        Input,
-        {
-          id: "private-transfers-amount",
-          label: `Amount (${action === "shield" ? token.underlyingSymbol : token.confidentialSymbol})`,
-          placeholder: "0.0",
-          inputMode: "decimal",
-          value: amount,
-          onChangeText: setAmount
-        }
-      ),
-      /* @__PURE__ */ jsx(Button, { fullWidth: true, disabled: busy, onPress: () => void state.submit(action, amount, recipient), children: /* @__PURE__ */ jsx(ButtonText, { children: submitLabel[action] }) })
-    ] })
-  ] });
-}
-function StatusArea({ state }) {
-  const { busy, step, outcome, error, settings } = state;
-  if (busy) {
-    return /* @__PURE__ */ jsx(Card, { padding: "$3", children: /* @__PURE__ */ jsxs(XStack, { gap: "$3", alignItems: "center", children: [
-      /* @__PURE__ */ jsx(Spinner, { size: "sm" }),
-      /* @__PURE__ */ jsx(Text, { children: step ?? "Working\u2026" })
-    ] }) });
-  }
-  if (error) return /* @__PURE__ */ jsx(Alert, { type: "error", title: "That did not work", message: error });
-  if (outcome) {
-    return /* @__PURE__ */ jsxs(YStack, { gap: "$2", children: [
-      /* @__PURE__ */ jsx(Alert, { type: outcome.kind === "success" ? "success" : "warning", message: outcome.message }),
-      outcome.txUrl && /* @__PURE__ */ jsx(Anchor, { href: outcome.txUrl, children: /* @__PURE__ */ jsxs(Text, { children: [
-        "View transaction on ",
-        settings.explorerName
-      ] }) })
-    ] });
-  }
-  return null;
-}
-function PrivateTransfersView({ state }) {
-  const { networks, assets, selectedAssetKey, settings, address, isConnected, onRightChain, onboarded, busy } = state;
-  return /* @__PURE__ */ jsxs(YStack, { gap: "$3", width: "100%", children: [
-    /* @__PURE__ */ jsxs(XStack, { justifyContent: "space-between", alignItems: "center", gap: "$2", children: [
-      /* @__PURE__ */ jsx(Heading, { level: 5, children: "Private transfers" }),
-      /* @__PURE__ */ jsx(Badge, { type: "info", children: /* @__PURE__ */ jsx(BadgeText, { children: settings.chainName }) })
-    ] }),
-    /* @__PURE__ */ jsx(
-      ChoiceRow,
-      {
-        label: "Token",
-        options: assets.map((asset) => ({
-          key: asset.key,
-          // The network is part of the label only when there is more than one.
-          text: networks.length > 1 ? `${asset.token.underlyingSymbol} \xB7 ${asset.chainName}` : asset.token.underlyingSymbol
-        })),
-        selected: selectedAssetKey,
-        disabled: busy,
-        onSelect: state.selectAsset
-      }
-    ),
-    address && /* @__PURE__ */ jsxs(Text, { variant: "caption", children: [
-      "Account ",
-      shortAddress(address)
-    ] }),
-    !isConnected ? /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
-      /* @__PURE__ */ jsx(Text, { children: "Connect a wallet to use private transfers." }),
-      /* @__PURE__ */ jsx(Button, { fullWidth: true, onPress: () => void state.connect(), children: /* @__PURE__ */ jsx(ButtonText, { children: "Connect wallet" }) })
-    ] }) : !onRightChain ? /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
-      /* @__PURE__ */ jsxs(Text, { children: [
-        "Your wallet is on another network. These private balances live on ",
-        settings.chainName,
-        "."
-      ] }),
-      /* @__PURE__ */ jsx(Button, { fullWidth: true, onPress: () => void state.switchToChain(), children: /* @__PURE__ */ jsxs(ButtonText, { children: [
-        "Switch to ",
-        settings.chainName
-      ] }) })
-    ] }) : /* @__PURE__ */ jsxs(Fragment, { children: [
-      !onboarded && /* @__PURE__ */ jsxs(Card, { padding: "$4", gap: "$3", children: [
-        /* @__PURE__ */ jsx(Heading, { level: 5, children: "Set up your private balance" }),
-        /* @__PURE__ */ jsx(Text, { secondary: true, children: "Your wallet signs one message. Bubble, Soda Labs' MPC network, returns an encryption key that only this account can rebuild. It is stored in this browser." }),
-        /* @__PURE__ */ jsx(Button, { fullWidth: true, disabled: busy, onPress: () => void state.onboard(), children: /* @__PURE__ */ jsx(ButtonText, { children: "Set up private balance" }) })
-      ] }),
-      /* @__PURE__ */ jsx(BalancesCard, { state }),
-      onboarded && /* @__PURE__ */ jsx(ActionForm, { state })
-    ] }),
-    /* @__PURE__ */ jsx(StatusArea, { state })
-  ] });
-}
-
-// src/PrivateTransfersWidget.tsx
-import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-function PrivateTransfersInner({ networks }) {
-  const state = usePrivateTransfers(networks);
-  return /* @__PURE__ */ jsx2(PrivateTransfersView, { state });
-}
-function PrivateTransfersWidget({
-  provider,
-  config,
-  themeOverrides,
-  defaultTheme = "dark",
-  bubble
-}) {
-  const bubbleKey = JSON.stringify(bubble ?? {});
-  const networks = useMemo2(() => resolveBubbleNetworks(bubble), [bubbleKey]);
-  return /* @__PURE__ */ jsx2(GoodWidgetProvider, { provider, config, themeOverrides, defaultTheme, children: /* @__PURE__ */ jsxs2(YStack2, { padding: "$4", width: "100%", children: [
-    /* @__PURE__ */ jsx2(PrivateTransfersInner, { networks }),
-    /* @__PURE__ */ jsx2(WidgetVersion, { name: "Private Transfers", version })
-  ] }) });
-}
-
-export {
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = {
   ARBITRUM_SEPOLIA_BUBBLE,
-  CELO_BUBBLE,
   BUBBLE_PRESETS,
-  resolveBubbleSettings,
-  resolveBubbleNetworks,
-  encryptUint256,
-  decryptOutput,
-  buildConfidentialAmountInput,
   BubbleProxyError,
+  CELO_BUBBLE,
+  SodaClient,
+  buildConfidentialAmountInput,
   createBubbleProxyClient,
   createLocalUserKeyStore,
-  SodaClient,
-  usePrivateTransfers,
-  PrivateTransfersWidget
-};
-//# sourceMappingURL=chunk-XG5LYBWC.js.map
+  decryptOutput,
+  encryptUint256,
+  resolveBubbleNetworks,
+  resolveBubbleSettings
+});
+//# sourceMappingURL=soda.cjs.map

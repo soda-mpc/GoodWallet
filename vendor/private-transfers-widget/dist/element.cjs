@@ -78,7 +78,7 @@ var CELO_BUBBLE = {
   keyEnvironment: "proxy.bubble.sodalabs.xyz",
   tokens: [
     {
-      confidential: "0x82b9CEb1962A9D2E5c3ae0b5c77Daa3cd20227d9",
+      confidential: "0x9b58A8555F347E1815ad1Baebf7F7b45a27d9bc6",
       confidentialSymbol: "cG$",
       confidentialDecimals: 18,
       underlying: "0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A",
@@ -86,12 +86,36 @@ var CELO_BUBBLE = {
       underlyingDecimals: 18
     },
     {
-      confidential: "0xB48A192f6EEde2E29FEd975f34C1DeBA94Fe9Ea6",
+      confidential: "0x58B42c6eC5F51f36c2AA30551bB46f74Be347aCc",
       confidentialSymbol: "cUSDT",
       confidentialDecimals: 6,
       underlying: "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
       underlyingSymbol: "USD\u20AE",
       underlyingDecimals: 6
+    },
+    {
+      confidential: "0xFB14fa884aCfD53add158DE976c75cACD4e416aC",
+      confidentialSymbol: "cUSDC",
+      confidentialDecimals: 6,
+      underlying: "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+      underlyingSymbol: "USDC",
+      underlyingDecimals: 6
+    },
+    {
+      confidential: "0xda7defC9c197FbB5F0AFa8f02D6d0d43C4D50879",
+      confidentialSymbol: "cWETH",
+      confidentialDecimals: 18,
+      underlying: "0xD221812de1BD094f35587EE8E174B07B6167D9Af",
+      underlyingSymbol: "WETH",
+      underlyingDecimals: 18
+    },
+    {
+      confidential: "0x0038DB9c57F73FBFD0b7d92C7F3C448561A5a37d",
+      confidentialSymbol: "cWBTC",
+      confidentialDecimals: 8,
+      underlying: "0x8aC2901Dd8A1F17a1A4768A6bA4C3751e3995B2D",
+      underlyingSymbol: "WBTC",
+      underlyingDecimals: 8
     }
   ]
 };
